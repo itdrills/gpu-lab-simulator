@@ -1,0 +1,40 @@
+# Temporary Prometheus for the lab, on a simulation node only. No persistence, no
+# cluster permissions, reachable only inside the cluster (kubectl port-forward).
+# The ConfigMaps come from scripts/monitoring.sh or docs/quickstart.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  labels: &prom {app.kubernetes.io/name: prometheus, app.kubernetes.io/part-of: gpu-sim-monitoring}
+spec:
+  selector: {matchLabels: *prom}
+  template:
+    metadata: {labels: *prom}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: {simulator.itdrills.com/enabled: "true"}
+      tolerations:
+        - {key: simulator.itdrills.com/gpu, operator: Equal, value: "true", effect: NoSchedule}
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: prometheus
+          image: docker.io/prom/prometheus@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e # v3.15.0
+          args: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=6h]
+          ports: [{name: http, containerPort: 9090}]
+          readinessProbe: {httpGet: {path: /-/ready, port: http}, periodSeconds: 3}
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus, readOnly: true}
+            - {name: data, mountPath: /prometheus}
+      volumes:
+        - {name: config, configMap: {name: prometheus}}
+        - {name: data, emptyDir: {sizeLimit: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus, labels: {app.kubernetes.io/part-of: gpu-sim-monitoring}}
+spec:
+  selector: {app.kubernetes.io/name: prometheus, app.kubernetes.io/part-of: gpu-sim-monitoring}
+  ports: [{name: http, port: 9090, targetPort: http}]

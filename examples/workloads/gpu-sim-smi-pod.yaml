@@ -1,0 +1,59 @@
+# Example: run the gpu-sim-smi mock in a lab pod that requests one SIMULATED
+# GPU. The pod's ServiceAccount needs read access to GPUSimNode objects in the
+# simulator namespace (viewer Role, bound below). Set the image to the plugin
+# image you deployed (digest-pinned); it contains /gpu-sim-smi.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gpu-lab
+  namespace: lab-participant-01
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gpu-lab-smi-viewer
+  namespace: gpu-lab-simulator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gpu-sim-viewer
+subjects:
+  - kind: ServiceAccount
+    name: gpu-lab
+    namespace: lab-participant-01
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gpu-sim-smi
+  namespace: lab-participant-01
+spec:
+  serviceAccountName: gpu-lab
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  tolerations:
+    - key: simulator.itdrills.com/gpu
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+  containers:
+    - name: smi
+      image: REGISTRY/gpu-lab-simulator/device-plugin@sha256:DIGEST
+      command: ["/gpu-sim-smi", "--query-gpu=index,uuid,name,temperature.gpu,memory.used", "--format=csv"]
+      env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 100m, memory: 32Mi, simulator.itdrills.com/gpu: "1"}

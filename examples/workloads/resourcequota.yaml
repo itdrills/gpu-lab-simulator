@@ -1,0 +1,12 @@
+# Example: cap a participant namespace at two SIMULATED GPUs. Extended
+# resources are quota-limited via the requests.<resource> key only.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: simulated-gpu-quota
+  namespace: lab-participant-01
+  labels:
+    app.kubernetes.io/part-of: gpu-lab-simulator
+spec:
+  hard:
+    requests.simulator.itdrills.com/gpu: "2"

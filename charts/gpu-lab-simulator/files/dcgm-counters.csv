@@ -1,0 +1,13 @@
+# Counters of the SIMULATED GPUs, names as in dcgm-exporter 4.10.0.
+# This list replaces the exporter's default list, it does not extend it.
+DCGM_FI_DEV_GPU_TEMP_CELSIUS, gauge, GPU temperature (in C).
+DCGM_FI_DEV_BOARD_POWER_WATTS, gauge, Power draw (in W).
+DCGM_FI_DEV_BOARD_POWER_LIMIT_ENFORCED_WATTS, gauge, Enforced power limit (in W).
+DCGM_FI_DEV_GPU_UTIL_RATIO, gauge, GPU utilization as a ratio.
+DCGM_FI_DEV_FB_CAPACITY_BYTES, gauge, Total framebuffer capacity in bytes.
+DCGM_FI_DEV_FB_FREE_BYTES, gauge, Free framebuffer memory in bytes.
+DCGM_FI_DEV_FB_USED_BYTES, gauge, Used framebuffer memory in bytes.
+DCGM_FI_DEV_ECC_DBE_VOL_TOTAL, counter, Total number of double-bit volatile ECC errors.
+DCGM_FI_DEV_XID_ERROR, gauge, Value of the last XID error encountered.
+DCGM_EXP_XID_ERRORS_TOTAL, counter, Total XID errors observed since the counter was last reset.
+DCGM_FI_SYSTEM_DRIVER_VERSION, label, Driver Version

@@ -1,0 +1,21 @@
+{{- if eq .Values.state.mode "crd" }}
+# Plugin Role, namespaced only: read/write its own GPUSimNode, write status,
+# read its own pod to find the owning DaemonSet (garbage collection on uninstall).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "gls.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gls.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["simulator.itdrills.com"]
+    resources: ["gpusimnodes"]
+    verbs: ["get", "list", "watch", "create", "update"]
+  - apiGroups: ["simulator.itdrills.com"]
+    resources: ["gpusimnodes/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+{{- end }}

@@ -1,0 +1,7 @@
+# Simulated inventory: 4 x L40S 48 GB (preset). Simulation metadata only:
+# no physical GPU, no CUDA, no host memory reservation.
+resourceName: simulator.itdrills.com/gpu
+devices:
+  count: 4
+  preset: l40s
+  idPrefix: sim-l40s

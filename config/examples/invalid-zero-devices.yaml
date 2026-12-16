@@ -1,0 +1,7 @@
+# Intentionally invalid (used by test M10): count must be >= 1.
+resourceName: simulator.itdrills.com/gpu
+devices:
+  count: 0
+  model: NVIDIA H100
+  memoryMiB: 81920
+  idPrefix: sim-h100

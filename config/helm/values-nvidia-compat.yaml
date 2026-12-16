@@ -1,0 +1,5 @@
+# Isolated, approved test cluster only. See docs/adr/0002-resource-names.md.
+inventory:
+  resourceName: nvidia.com/gpu
+  compatibilityMode: true
+  devices: {count: 8, preset: h100-80gb, idPrefix: sim-h100}

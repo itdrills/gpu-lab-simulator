@@ -1,0 +1,60 @@
+{{- $m := .Values.metrics }}
+{{- $name := include "gls.metrics.fullname" . }}
+{{- if and (or $m.serviceMonitor.enabled $m.prometheusRule.enabled $m.dashboards.enabled) (not $m.enabled) }}
+{{- fail "metrics.serviceMonitor, prometheusRule and dashboards need metrics.enabled=true" }}
+{{- end }}
+{{- if $m.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gls.metrics.labels" . | nindent 4 }}
+    {{- with $m.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "gls.metrics.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: metrics
+      interval: {{ $m.serviceMonitor.interval }}
+      relabelings:
+        - {targetLabel: simulated, replacement: "true"}
+{{- end }}
+{{- if $m.prometheusRule.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gls.metrics.labels" . | nindent 4 }}
+    {{- with $m.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- .Files.Get "files/alerts.yaml" | nindent 2 }}
+{{- end }}
+{{- if $m.dashboards.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-dashboards
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gls.metrics.labels" . | nindent 4 }}
+    {{- with $m.dashboards.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+data:
+  {{- range $path, $_ := .Files.Glob "files/dashboards/*.json" }}
+  {{ base $path }}: |
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}
+{{- end }}

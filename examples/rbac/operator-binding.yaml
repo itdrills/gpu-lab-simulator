@@ -1,0 +1,19 @@
+# Example: allow a group of lab operators to inject and clear SIMULATED faults
+# with gpu-sim. The Role is created by the chart (<release>-operator, here the
+# release is "gpu-sim"); the chart deliberately creates no binding.
+# Adjust the subject to your identity provider before applying.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gpu-sim-operators
+  namespace: gpu-lab-simulator
+  labels:
+    app.kubernetes.io/part-of: gpu-lab-simulator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gpu-sim-operator
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: gpu-lab-operators

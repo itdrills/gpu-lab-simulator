@@ -1,0 +1,30 @@
+# Local course cluster: one control plane and two workers with SIMULATED GPUs.
+# The taint keeps ordinary pods away, as on real GPU nodes.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gpu-kurs
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  - role: worker # gpu-kurs-worker: 8 x H100
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    labels:
+      simulator.itdrills.com/enabled: "true"
+      simulator.itdrills.com/gpu.product: h100-80gb
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - {key: simulator.itdrills.com/gpu, value: "true", effect: NoSchedule}
+  - role: worker # gpu-kurs-worker2: 2 x RTX 3060
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    labels:
+      simulator.itdrills.com/enabled: "true"
+      simulator.itdrills.com/gpu.product: rtx-3060
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - {key: simulator.itdrills.com/gpu, value: "true", effect: NoSchedule}

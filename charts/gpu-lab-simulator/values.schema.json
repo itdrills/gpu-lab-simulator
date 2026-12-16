@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "image",
+    "inventory",
+    "kubelet",
+    "socketName",
+    "nodeSelector",
+    "state"
+  ],
+  "properties": {
+    "image": {
+      "type": "object",
+      "required": [
+        "repository"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^(sha256:[a-f0-9]{64})?$"
+        },
+        "pullPolicy": {
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resourceName",
+        "devices"
+      ],
+      "properties": {
+        "resourceName": {
+          "type": "string",
+          "minLength": 3
+        },
+        "compatibilityMode": {
+          "type": "boolean"
+        },
+        "devices": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "idPrefix"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "memoryMiB": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1048576
+            },
+            "idPrefix": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              "maxLength": 40
+            },
+            "preset": {
+              "enum": [
+                "h100-80gb",
+                "a100-80gb",
+                "a100-40gb",
+                "l40s",
+                "rtx-3090",
+                "rtx-3060"
+              ]
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "preset"
+              ]
+            },
+            {
+              "required": [
+                "model",
+                "memoryMiB"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "kubelet": {
+      "type": "object",
+      "required": [
+        "devicePluginPath"
+      ],
+      "properties": {
+        "devicePluginPath": {
+          "type": "string",
+          "pattern": "^/.+[^/]$"
+        }
+      }
+    },
+    "socketName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][-a-z0-9.]*\\.sock$",
+      "not": {
+        "const": "kubelet.sock"
+      }
+    },
+    "logLevel": {
+      "enum": [
+        "debug",
+        "info",
+        "warn",
+        "error"
+      ]
+    },
+    "nodeSelector": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tolerations": {
+      "type": "array"
+    },
+    "resources": {
+      "type": "object"
+    },
+    "priorityClassName": {
+      "type": "string"
+    },
+    "imagePullSecrets": {
+      "type": "array"
+    },
+    "podAnnotations": {
+      "type": "object"
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "crd",
+            "none"
+          ]
+        }
+      }
+    },
+    "rbac": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "operatorRole": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "create": {
+              "type": "boolean"
+            }
+          }
+        },
+        "viewerRole": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "create": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "nvmlMockImage": {
+          "type": "string",
+          "pattern": "^[^@ ]+@sha256:[a-f0-9]{64}$"
+        },
+        "exporterImage": {
+          "type": "string",
+          "pattern": "^[^@ ]+@sha256:[a-f0-9]{64}$"
+        },
+        "collectIntervalMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "bridgeResources": {
+          "type": "object"
+        },
+        "exporterResources": {
+          "type": "object"
+        },
+        "serviceMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "interval": {
+              "type": "string",
+              "pattern": "^[0-9]+(ms|s|m)$"
+            },
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "prometheusRule": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "dashboards": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

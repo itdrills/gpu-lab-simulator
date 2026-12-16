@@ -1,0 +1,87 @@
+# CI without GPUs and without cluster credentials. Live cluster E2E is NOT
+# run here; it requires an approved dedicated runner (see docs/testing.md).
+name: ci
+on:
+  push:
+    branches: [main, "phase*", "course*"]
+  pull_request:
+  workflow_dispatch: # runs the quickstart with the published release
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+      - name: Install yq, kubeconform and shellcheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          go install github.com/mikefarah/yq/v4@v4.54.3
+          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: make fmt-check vet
+      - run: make lint
+      - run: make test-race
+      - run: make build
+      - run: make helm-lint
+      - run: make shellcheck
+      - run: make test-scripts
+      - run: make vuln
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image (amd64, not pushed)
+        run: docker build --build-arg VERSION=ci -t gpu-lab-simulator/device-plugin:ci .
+      - name: Smoke test image
+        run: |
+          docker run --rm -v "$PWD/config/examples:/cfg:ro" gpu-lab-simulator/device-plugin:ci validate -config /cfg/h100-8x.yaml
+          ! docker run --rm -v "$PWD/config/examples:/cfg:ro" gpu-lab-simulator/device-plugin:ci validate -config /cfg/invalid-zero-devices.yaml
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+      - name: Bridge output against nvml-mock and dcgm-exporter
+        run: make test-contract
+      - name: Alert rules (promtool)
+        run: make test-rules
+  course:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+      - name: Install kind
+        run: |
+          go install sigs.k8s.io/kind@v0.33.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Commands of docs/quickstart.md
+        run: tests/e2e/course.sh ${{ github.event_name != 'workflow_dispatch' && '--build' || '' }}

@@ -1,0 +1,99 @@
+# Container image of the device plugin. repository is required.
+image:
+  repository: ""
+  # Defaults to .Chart.AppVersion when empty.
+  tag: ""
+  # Optional immutable digest (sha256:...); takes precedence over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Simulated inventory, validated again by the plugin at startup.
+# All values are simulation metadata: no GPU, no CUDA, no memory reservation.
+inventory:
+  resourceName: simulator.itdrills.com/gpu
+  # Must be true to advertise nvidia.com/gpu (isolated test clusters only).
+  compatibilityMode: false
+  devices:
+    count: 8
+    # Model preset: h100-80gb, a100-80gb, a100-40gb, l40s, rtx-3090, rtx-3060.
+    # Sets model, memory and simulated telemetry; model/memoryMiB override it.
+    preset: h100-80gb
+    # model: NVIDIA H100 80GB HBM3
+    # memoryMiB: 81920
+    idPrefix: sim-h100
+
+kubelet:
+  # Verify on the target node; RKE2 uses the kubelet default unless
+  # --root-dir was changed.
+  devicePluginPath: /var/lib/kubelet/device-plugins
+
+# Shared state: "crd" stores faults/status in a GPUSimNode object (namespaced
+# Role, token mounted); "none" is the static MVP behaviour without API access.
+state:
+  mode: crd
+
+rbac:
+  # Roles without bindings; bind them to people or lab service accounts.
+  operatorRole:
+    create: true
+  viewerRole:
+    create: true
+
+socketName: gpu-lab-simulator.sock
+logLevel: info
+
+# Required and must not be empty: the DaemonSet runs ONLY on nodes that
+# carry these labels.
+nodeSelector:
+  simulator.itdrills.com/enabled: "true"
+
+tolerations:
+  - key: simulator.itdrills.com/gpu
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    cpu: 100m
+    memory: 64Mi
+
+# Optional, e.g. system-node-critical.
+priorityClassName: ""
+
+podAnnotations: {}
+
+# DCGM metrics of the SIMULATED devices (ADR 0009): an unmodified dcgm-exporter
+# on NVIDIA's mock NVML library, driven by GPUSimNode. Needs state.mode=crd.
+# The raw metrics look like those of real GPUs; the simulated="true" label is
+# added by the scrape configuration (see serviceMonitor below).
+metrics:
+  enabled: false
+  # Pulled from NVIDIA, pinned by digest.
+  nvmlMockImage: ghcr.io/nvidia/nvml-mock@sha256:48e64df809f095374c6d4d7313a767a8408bc028335b7597376336f0ff4bd9c0 # v0.9.0
+  exporterImage: nvcr.io/nvidia/k8s/dcgm-exporter@sha256:6cb85cec88759cd5c71565db2dc9b77588ab3a43981bdc87ac5258589bdee1ed # 4.10.0
+  # How often the exporter samples the simulated devices.
+  collectIntervalMs: 5000
+  bridgeResources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {cpu: 100m, memory: 64Mi}
+  exporterResources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+  # The objects below feed the cluster's own monitoring. A Prometheus Operator
+  # may select them in all namespaces, so simulated alerts can page real people.
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    labels: {}
+  prometheusRule:
+    enabled: false
+    labels: {}
+  dashboards:
+    enabled: false
+    labels:
+      grafana_dashboard: "1"

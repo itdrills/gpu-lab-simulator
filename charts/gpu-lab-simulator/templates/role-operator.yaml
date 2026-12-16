@@ -1,0 +1,33 @@
+{{- if eq .Values.state.mode "crd" }}
+{{- if .Values.rbac.operatorRole.create }}
+# Bind to operators who may inject/clear simulated faults (gpu-sim CLI).
+# No binding is created; see examples/rbac/operator-binding.yaml.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-operator
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gls.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["simulator.itdrills.com"]
+    resources: ["gpusimnodes"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+{{- end }}
+{{- if .Values.rbac.viewerRole.create }}
+---
+# Bind to users or lab service accounts that may read the simulated state
+# (gpu-sim list/status, gpu-sim-smi).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-viewer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gls.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["simulator.itdrills.com"]
+    resources: ["gpusimnodes"]
+    verbs: ["get", "list", "watch"]
+{{- end }}
+{{- end }}

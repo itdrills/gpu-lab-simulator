@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: gpu-lab-simulator
+    type: file
+    options: {path: /etc/dashboards}
+

@@ -1,0 +1,12 @@
+Sat Dec 12 13:00:00 2026
++------------------------------------------------------------------------------------------+
+| gpu-sim-smi (gpu-lab-simulator)    Driver Version: SIMULATED    CUDA Version: N/A        |
+| SIMULATED GPU, no NVIDIA driver, no CUDA                                                 |
++------------------------------------------------------------------------------------------+
+| GPU Name                     Health     Temp   Pwr:Usage/Cap          Memory-Usage  Util |
++------------------------------------------------------------------------------------------+
+| 0   NVIDIA H100 80GB HBM3    Healthy     33C      70W / 700W       0MiB / 81920MiB    0% |
+|     GPU-0fd0c71a-c03b-5214-bdc9-d541bdb98a53                                             |
+| 1   NVIDIA H100 80GB HBM3    Unhealthy   95C      70W / 700W   77824MiB / 81920MiB    0% |
+|     GPU-11111111-2222-5333-8444-555555555555  faults: OverTemperature,MemoryPressure     |
++------------------------------------------------------------------------------------------+

@@ -1,0 +1,75 @@
+{
+  "version": "1.0",
+  "system": {
+    "driver_version": "580.65.06",
+    "nvml_version": "13.580.65",
+    "cuda_version": "13.0",
+    "cuda_version_major": 13,
+    "cuda_version_minor": 0
+  },
+  "device_defaults": {
+    "architecture": "hopper",
+    "brand": "nvidia",
+    "ecc": {
+      "default_mode": "enabled",
+      "mode_current": "enabled",
+      "mode_pending": "enabled"
+    },
+    "memory": {
+      "free_bytes": 85899345920,
+      "total_bytes": 85899345920
+    },
+    "name": "NVIDIA H100 80GB HBM3",
+    "pcie": {
+      "current_link_gen": 4,
+      "current_link_width": 16,
+      "max_link_gen": 4,
+      "max_link_width": 16
+    },
+    "power": {
+      "default_limit_mw": 700000,
+      "enforced_limit_mw": 700000,
+      "management_mode": "enabled",
+      "management_supported": true,
+      "max_limit_mw": 700000,
+      "min_limit_mw": 1000
+    },
+    "thermal": {
+      "temperature_gpu_c": 33
+    }
+  },
+  "devices": [
+    {
+      "index": 0,
+      "minor_number": 0,
+      "uuid": "GPU-f844a17f-fdf3-55ad-a8a8-4e00ee9213a3",
+      "pci": {
+        "bus_id": "0000:10:00.0"
+      }
+    },
+    {
+      "index": 1,
+      "minor_number": 1,
+      "uuid": "GPU-a4f520e3-c5ae-597f-8800-f02f99336a6d",
+      "pci": {
+        "bus_id": "0000:11:00.0"
+      }
+    },
+    {
+      "index": 2,
+      "minor_number": 2,
+      "uuid": "GPU-9c4c41d4-8428-51be-8c67-ffff87e9d04a",
+      "pci": {
+        "bus_id": "0000:12:00.0"
+      }
+    },
+    {
+      "index": 3,
+      "minor_number": 3,
+      "uuid": "GPU-cc43b12c-5ce5-5653-a8af-fcc576295ab7",
+      "pci": {
+        "bus_id": "0000:13:00.0"
+      }
+    }
+  ]
+}

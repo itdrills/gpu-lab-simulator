@@ -1,0 +1,4 @@
+inventory:
+  resourceName: simulator.itdrills.com/gpu
+  compatibilityMode: false
+  devices: {count: 8, preset: h100-80gb, idPrefix: sim-h100}

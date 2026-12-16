@@ -1,0 +1,106 @@
+# Shared, versioned state of simulated GPUs (one object per simulation node).
+# spec: desired faults (operators / gpu-sim CLI). status: observed state (device plugin only).
+# Helm installs files in crds/ once and never deletes them; remove with
+# `scripts/cleanup.sh --purge-crd`.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: gpusimnodes.simulator.itdrills.com
+  labels:
+    app.kubernetes.io/managed-by: gpu-lab-simulator
+    app.kubernetes.io/part-of: gpu-lab-simulator
+spec:
+  group: simulator.itdrills.com
+  scope: Namespaced
+  names:
+    kind: GPUSimNode
+    listKind: GPUSimNodeList
+    plural: gpusimnodes
+    singular: gpusimnode
+    shortNames: [gsn]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - {name: Plugin, type: string, jsonPath: .status.pluginState}
+        - {name: Resource, type: string, jsonPath: .status.resourceName}
+        - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: Simulated GPUs of one node. SIMULATION ONLY, no real hardware.
+          properties:
+            spec:
+              type: object
+              properties:
+                pluginOutage:
+                  type: boolean
+                  description: Device plugin deregisters from the kubelet until cleared.
+                faults:
+                  type: array
+                  maxItems: 64
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [device, type]
+                  items:
+                    type: object
+                    required: [device, type]
+                    properties:
+                      device:
+                        type: string
+                        maxLength: 63
+                        pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                      type:
+                        type: string
+                        enum: [Unhealthy, OverTemperature, MemoryPressure]
+                      reason:
+                        type: string
+                        maxLength: 256
+            status:
+              type: object
+              properties:
+                observedGeneration: {type: integer, format: int64}
+                pluginState:
+                  type: string
+                  enum: [Starting, Serving, Outage]
+                resourceName: {type: string}
+                lastUpdateTime: {type: string, format: date-time}
+                devices:
+                  type: array
+                  maxItems: 64
+                  items:
+                    type: object
+                    required: [id, uuid, index, health]
+                    properties:
+                      id: {type: string}
+                      uuid: {type: string}
+                      index: {type: integer}
+                      model: {type: string}
+                      memoryMiB: {type: integer, format: int64}
+                      memoryUsedMiB: {type: integer, format: int64}
+                      temperatureC: {type: integer}
+                      powerDrawW: {type: integer}
+                      powerLimitW: {type: integer}
+                      utilizationPercent: {type: integer}
+                      health:
+                        type: string
+                        enum: [Healthy, Unhealthy]
+                      faults:
+                        type: array
+                        items: {type: string}
+                conditions:
+                  type: array
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [type]
+                  items:
+                    type: object
+                    required: [type, status, lastTransitionTime, reason, message]
+                    properties:
+                      type: {type: string}
+                      status: {type: string, enum: ["True", "False", Unknown]}
+                      observedGeneration: {type: integer, format: int64}
+                      lastTransitionTime: {type: string, format: date-time}
+                      reason: {type: string}
+                      message: {type: string}

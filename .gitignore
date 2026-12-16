@@ -1,0 +1,15 @@
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+# Local target definition and credentials: never commit.
+/.gpu-sim-target.env
+*.kubeconfig
+kubeconfig*
+*.pem
+*.key
+join-token*
+# E2E evidence is redacted and committed selectively; raw runs stay local.
+/evidence/raw/
+.claude/settings.local.json

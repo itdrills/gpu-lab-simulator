@@ -1,0 +1,67 @@
+# Alert rules for the SIMULATED GPUs. Every rule is limited to simulated="true"
+# (set by the scrape configuration) or to the simulator's own resource name, so
+# real GPUs never match. Tests: tests/rules/alerts_test.yaml.
+groups:
+  - name: gpu-lab-simulator
+    rules:
+      - alert: SimGPUMemoryErrors
+        # Not DCGM_FI_DEV_XID_ERROR: it keeps the last Xid, so an alert on it
+        # would never resolve. This counter is 0 again after recovery.
+        expr: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{simulated="true"} > 0
+        labels: {severity: critical, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: GPU {{ $labels.gpu }} on {{ $labels.hostname }} reports uncorrectable memory errors"
+          description: "Compare with 'gpu-sim status {{ $labels.hostname }}'. The scheduler no longer assigns this GPU; running pods keep it."
+      - alert: SimGPUHighTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS{simulated="true"} > 85
+        for: 30s
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: GPU {{ $labels.gpu }} on {{ $labels.hostname }} is at {{ $value }} °C"
+      - alert: SimGPUMemoryPressure
+        expr: |
+          DCGM_FI_DEV_FB_USED_BYTES{simulated="true"}
+            / DCGM_FI_DEV_FB_CAPACITY_BYTES{simulated="true"} > 0.9
+        for: 30s
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: GPU {{ $labels.gpu }} on {{ $labels.hostname }} uses {{ $value | humanizePercentage }} of its memory"
+          description: "The GPU stays schedulable: memory pressure is not a health problem."
+      - alert: SimGPUExporterDown
+        expr: up{simulated="true"} == 0
+        for: 30s
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: GPU metrics of {{ $labels.instance }} cannot be scraped"
+          description: "This says nothing about the GPUs. Check allocatable before you act."
+      - alert: SimGPUMetricsMissing
+        # A deleted pod also disappears from service discovery; then up has no
+        # series at all and SimGPUExporterDown cannot fire.
+        expr: absent(DCGM_FI_DEV_GPU_TEMP_CELSIUS{simulated="true"})
+        for: 30s
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: no GPU metrics at all"
+      # The rules below need kube-state-metrics.
+      - alert: SimGPUNotAllocatable
+        # The scheduler's view. Also fires when the device plugin is down while
+        # DCGM still reports healthy GPUs.
+        expr: |
+          kube_node_status_capacity{resource="simulator_itdrills_com_gpu"}
+            - on (node) kube_node_status_allocatable{resource="simulator_itdrills_com_gpu"} > 0
+        for: 30s
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: {{ $value }} GPU(s) on {{ $labels.node }} are not allocatable"
+      - alert: SimGPUShortage
+        expr: |
+          sum(
+            kube_pod_container_resource_requests{resource="simulator_itdrills_com_gpu"}
+              * on (namespace, pod) group_left ()
+                max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"})
+          )
+            > sum(kube_node_status_allocatable{resource="simulator_itdrills_com_gpu"})
+        for: 30s
+        labels: {severity: info, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: pods request {{ $value }} GPUs, more than the cluster can allocate"

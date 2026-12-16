@@ -1,0 +1,58 @@
+# Temporary kube-state-metrics for scripts/monitoring.sh up --with-ksm: the
+# scheduler's view of the GPUs when an existing one is not reachable.
+# The script replaces the quoted names if another namespace is used. The only cluster-scoped objects are
+# the ClusterRole (list/watch nodes and pods) and its binding.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kube-state-metrics, namespace: "gpu-sim-monitoring", labels: {app.kubernetes.io/part-of: gpu-sim-monitoring}}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: "gpu-sim-monitoring-ksm", labels: {app.kubernetes.io/part-of: gpu-sim-monitoring}}
+rules:
+  - {apiGroups: [""], resources: [nodes, pods], verbs: [list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: "gpu-sim-monitoring-ksm", labels: {app.kubernetes.io/part-of: gpu-sim-monitoring}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: "gpu-sim-monitoring-ksm"}
+subjects:
+  - {kind: ServiceAccount, name: kube-state-metrics, namespace: "gpu-sim-monitoring"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-state-metrics
+  namespace: "gpu-sim-monitoring"
+  labels: &ksm {app.kubernetes.io/name: kube-state-metrics, app.kubernetes.io/part-of: gpu-sim-monitoring}
+spec:
+  selector: {matchLabels: *ksm}
+  template:
+    metadata: {labels: *ksm}
+    spec:
+      serviceAccountName: kube-state-metrics
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      nodeSelector: {simulator.itdrills.com/enabled: "true"}
+      tolerations:
+        - {key: simulator.itdrills.com/gpu, operator: Equal, value: "true", effect: NoSchedule}
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b # v2.20.0
+          args:
+            - --port=8080
+            - --resources=nodes,pods
+            - --metric-allowlist=kube_node_status_capacity,kube_node_status_allocatable,kube_pod_container_resource_requests,kube_pod_status_phase
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /metrics, port: http}, periodSeconds: 3}
+          resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {cpu: 200m, memory: 256Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kube-state-metrics, namespace: "gpu-sim-monitoring", labels: {app.kubernetes.io/part-of: gpu-sim-monitoring}}
+spec:
+  selector: {app.kubernetes.io/name: kube-state-metrics, app.kubernetes.io/part-of: gpu-sim-monitoring}
+  ports: [{name: http, port: 8080, targetPort: http}]

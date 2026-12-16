@@ -1,0 +1,48 @@
+# Runs only for version tags: multi-arch image to ghcr.io, gpu-sim binaries and
+# the Helm chart as release assets. The tag must match the chart version.
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release
+      packages: write # push the image
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}/device-plugin
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # no cache from other workflows in a release build
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+      - name: Check version and run tests
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$(helm show chart charts/gpu-lab-simulator | sed -n 's/^version: //p')" == "$version" ]]
+          [[ "$(helm show chart charts/gpu-lab-simulator | sed -n 's/^appVersion: //p' | tr -d '"')" == "$version" ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          make test-race
+      - name: Binaries and chart
+        run: scripts/release-assets.sh "$VERSION"
+      - name: Multi-arch image
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use --driver docker-container
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION="$VERSION" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --provenance=mode=max --sbom=true -t "$IMAGE:$VERSION" --push .
+          docker buildx imagetools inspect "$IMAGE:$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: GitHub release (draft)
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME" dist/release/*

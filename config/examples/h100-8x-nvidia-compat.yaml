@@ -1,0 +1,10 @@
+# Compatibility mode: advertises the SIMULATED devices as nvidia.com/gpu.
+# Only for an explicitly approved, isolated test cluster that runs no real
+# NVIDIA device plugin, GPU Operator or nodes with real nvidia.com/gpu.
+resourceName: nvidia.com/gpu
+compatibilityMode: true
+devices:
+  count: 8
+  model: NVIDIA H100
+  memoryMiB: 81920
+  idPrefix: sim-h100

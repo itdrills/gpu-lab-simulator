@@ -1,0 +1,21 @@
+gpu-lab-simulator device plugin installed.
+
+SIMULATION ONLY: {{ .Values.inventory.devices.count }} x {{ .Values.inventory.devices.model | default .Values.inventory.devices.preset }}
+{{- with .Values.inventory.devices.memoryMiB }} ({{ . }} MiB metadata){{ end }} advertised as
+{{ .Values.inventory.resourceName }}. No CUDA, no driver, no hardware.
+
+Check the simulation nodes:
+  kubectl get nodes -l {{ $sel := list }}{{ range $k, $v := .Values.nodeSelector }}{{ $sel = append $sel (printf "%s=%s" $k $v) }}{{ end }}{{ join "," $sel }} \
+    -o custom-columns='NODE:.metadata.name,CAPACITY:.status.capacity.{{ .Values.inventory.resourceName | replace "." "\\." }},ALLOCATABLE:.status.allocatable.{{ .Values.inventory.resourceName | replace "." "\\." }}'
+{{- if eq .Values.state.mode "crd" }}
+
+Shared state (GPUSimNode, one per node) and simulated faults:
+  kubectl -n {{ .Release.Namespace }} get gpusimnodes
+  gpu-sim -n {{ .Release.Namespace }} list
+Bind the Roles {{ .Release.Name }}-operator / {{ .Release.Name }}-viewer to grant access.
+{{- end }}
+{{- if .Values.metrics.enabled }}
+
+Simulated DCGM metrics (they look like real GPUs, always add simulated="true" when scraping):
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "gls.metrics.fullname" . }} 9400
+{{- end }}

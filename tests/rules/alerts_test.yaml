@@ -1,0 +1,122 @@
+# promtool unit tests for charts/gpu-lab-simulator/files/alerts.yaml.
+# Every alert is tested for firing and for resolving. Run: make test-rules
+rule_files: [alerts.yaml]
+evaluation_interval: 10s
+tests:
+  - name: memory errors fire, resolve after recovery and fire again
+    interval: 10s
+    input_series:
+      - series: 'DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3",hostname="n1",simulated="true"}'
+        values: '0x5 8 26 35 0x5 8'
+      - series: 'DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="0",hostname="real"}' # a real GPU
+        values: '7x20'
+      - series: 'DCGM_FI_DEV_XID_ERROR{gpu="3",hostname="n1",simulated="true"}' # stays latched
+        values: '0x5 48x15'
+    alert_rule_test:
+      - {eval_time: 50s, alertname: SimGPUMemoryErrors, exp_alerts: []}
+      - eval_time: 60s
+        alertname: SimGPUMemoryErrors
+        exp_alerts: &ecc
+          - exp_labels: {gpu: "3", hostname: n1, simulated: "true", severity: critical}
+            exp_annotations:
+              summary: "SIMULATED: GPU 3 on n1 reports uncorrectable memory errors"
+              description: "Compare with 'gpu-sim status n1'. The scheduler no longer assigns this GPU; running pods keep it."
+      - {eval_time: 90s, alertname: SimGPUMemoryErrors, exp_alerts: []}
+      - {eval_time: 150s, alertname: SimGPUMemoryErrors, exp_alerts: *ecc}
+
+  - name: temperature needs 30s, then resolves
+    interval: 10s
+    input_series:
+      - series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="1",hostname="n1",simulated="true"}'
+        values: '33 95x6 33x5'
+    alert_rule_test:
+      - {eval_time: 30s, alertname: SimGPUHighTemperature, exp_alerts: []}
+      - eval_time: 40s
+        alertname: SimGPUHighTemperature
+        exp_alerts:
+          - exp_labels: {gpu: "1", hostname: n1, simulated: "true", severity: warning}
+            exp_annotations: {summary: "SIMULATED: GPU 1 on n1 is at 95 °C"}
+      - {eval_time: 80s, alertname: SimGPUHighTemperature, exp_alerts: []}
+
+  - name: memory pressure
+    interval: 10s
+    input_series:
+      - series: 'DCGM_FI_DEV_FB_USED_BYTES{gpu="2",hostname="n1",simulated="true"}'
+        values: '0 95x6 0x5'
+      - series: 'DCGM_FI_DEV_FB_CAPACITY_BYTES{gpu="2",hostname="n1",simulated="true"}'
+        values: '100x12'
+    alert_rule_test:
+      - eval_time: 40s
+        alertname: SimGPUMemoryPressure
+        exp_alerts:
+          - exp_labels: {gpu: "2", hostname: n1, simulated: "true", severity: warning}
+            exp_annotations:
+              summary: "SIMULATED: GPU 2 on n1 uses 95% of its memory"
+              description: "The GPU stays schedulable: memory pressure is not a health problem."
+      - {eval_time: 80s, alertname: SimGPUMemoryPressure, exp_alerts: []}
+
+  - name: target down
+    interval: 10s
+    input_series:
+      - {series: 'up{instance="10.0.0.1:9400",simulated="true"}', values: '1 0x6 1x5'}
+      - {series: 'up{instance="other:80"}', values: '0x12'}
+    alert_rule_test:
+      - eval_time: 40s
+        alertname: SimGPUExporterDown
+        exp_alerts:
+          - exp_labels: {instance: "10.0.0.1:9400", simulated: "true", severity: warning}
+            exp_annotations:
+              summary: "SIMULATED: GPU metrics of 10.0.0.1:9400 cannot be scraped"
+              description: "This says nothing about the GPUs. Check allocatable before you act."
+      - {eval_time: 80s, alertname: SimGPUExporterDown, exp_alerts: []}
+
+  - name: metrics disappear completely
+    interval: 10s
+    input_series:
+      - {series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",hostname="n1",simulated="true"}', values: '33x3 stale _x6 33x5'}
+    alert_rule_test:
+      - {eval_time: 30s, alertname: SimGPUMetricsMissing, exp_alerts: []}
+      - eval_time: 80s
+        alertname: SimGPUMetricsMissing
+        exp_alerts:
+          - exp_labels: {simulated: "true", severity: warning}
+            exp_annotations: {summary: "SIMULATED: no GPU metrics at all"}
+      - {eval_time: 130s, alertname: SimGPUMetricsMissing, exp_alerts: []}
+
+  - name: scheduler view, including a plugin outage (allocatable 0)
+    interval: 10s
+    input_series:
+      - {series: 'kube_node_status_capacity{node="n1",resource="simulator_itdrills_com_gpu"}', values: '8x30'}
+      - {series: 'kube_node_status_allocatable{node="n1",resource="simulator_itdrills_com_gpu"}', values: '8 7x6 8x4 0x6 8x5'}
+      - {series: 'kube_node_status_capacity{node="n1",resource="cpu"}', values: '4x30'}
+      - {series: 'kube_node_status_allocatable{node="n1",resource="cpu"}', values: '3x30'}
+    alert_rule_test:
+      - eval_time: 40s
+        alertname: SimGPUNotAllocatable
+        exp_alerts:
+          - exp_labels: {node: n1, simulated: "true", severity: warning}
+            exp_annotations: {summary: "SIMULATED: 1 GPU(s) on n1 are not allocatable"}
+      - {eval_time: 100s, alertname: SimGPUNotAllocatable, exp_alerts: []}
+      - eval_time: 170s
+        alertname: SimGPUNotAllocatable
+        exp_alerts:
+          - exp_labels: {node: n1, simulated: "true", severity: warning}
+            exp_annotations: {summary: "SIMULATED: 8 GPU(s) on n1 are not allocatable"}
+
+  - name: shortage counts pending and running pods, not finished ones
+    interval: 10s
+    input_series:
+      - {series: 'kube_node_status_allocatable{node="n1",resource="simulator_itdrills_com_gpu"}', values: '2x20'}
+      - {series: 'kube_pod_container_resource_requests{namespace="a",pod="p1",container="c",resource="simulator_itdrills_com_gpu"}', values: '2x20'}
+      - {series: 'kube_pod_status_phase{namespace="a",pod="p1",phase="Running"}', values: '1x20'}
+      - {series: 'kube_pod_status_phase{namespace="a",pod="p1",phase="Pending"}', values: '0x20'}
+      - {series: 'kube_pod_container_resource_requests{namespace="a",pod="p2",container="c",resource="simulator_itdrills_com_gpu"}', values: '1x20'}
+      - {series: 'kube_pod_status_phase{namespace="a",pod="p2",phase="Pending"}', values: '1x6 0x13'}
+      - {series: 'kube_pod_status_phase{namespace="a",pod="p2",phase="Succeeded"}', values: '0x6 1x13'}
+    alert_rule_test:
+      - eval_time: 40s
+        alertname: SimGPUShortage
+        exp_alerts:
+          - exp_labels: {simulated: "true", severity: info}
+            exp_annotations: {summary: "SIMULATED: pods request 3 GPUs, more than the cluster can allocate"}
+      - {eval_time: 120s, alertname: SimGPUShortage, exp_alerts: []}

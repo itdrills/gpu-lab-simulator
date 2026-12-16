@@ -1,0 +1,118 @@
+{{- if empty .Values.nodeSelector -}}
+{{- fail "nodeSelector must not be empty: the plugin may only run on dedicated simulation workers" -}}
+{{- end -}}
+{{- $ready := "/run/gpu-sim/ready" -}}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "gls.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gls.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "gls.selectorLabels" . | nindent 6 }}
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        {{- include "gls.labels" . | nindent 8 }}
+      annotations:
+        checksum/inventory: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "gls.fullname" . }}
+      # Token only in state.mode=crd (namespaced Role, see role.yaml).
+      automountServiceAccountToken: {{ eq .Values.state.mode "crd" }}
+      enableServiceLinks: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        # Root is required to create a socket in the root-owned kubelet
+        # device-plugin directory. Not privileged, all capabilities dropped.
+        runAsUser: 0
+        runAsGroup: 0
+        runAsNonRoot: false
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: device-plugin
+          image: {{ include "gls.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - run
+            - -config=/etc/gpu-lab-simulator/inventory.yaml
+            - -plugin-dir={{ .Values.kubelet.devicePluginPath }}
+            - -socket-name={{ .Values.socketName }}
+            - -ready-file={{ $ready }}
+            - -log-level={{ .Values.logLevel }}
+            - -state={{ .Values.state.mode }}
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            exec:
+              command: ["/gpu-sim-device-plugin", "probe", "-ready-file={{ $ready }}"]
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: device-plugins
+              mountPath: {{ .Values.kubelet.devicePluginPath }}
+            - name: inventory
+              mountPath: /etc/gpu-lab-simulator
+              readOnly: true
+            - name: run
+              mountPath: /run/gpu-sim
+      volumes:
+        # The only host mount: the kubelet device-plugin directory.
+        - name: device-plugins
+          hostPath:
+            path: {{ .Values.kubelet.devicePluginPath }}
+            type: Directory
+        - name: inventory
+          configMap:
+            name: {{ include "gls.fullname" . }}
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

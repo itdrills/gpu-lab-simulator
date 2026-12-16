@@ -1,0 +1,13 @@
+# Helm values: 8 simulated H100 on the node labelled gpu.product=h100-80gb.
+image:
+  repository: ghcr.io/itdrills/gpu-lab-simulator/device-plugin
+  tag: 0.3.0
+nodeSelector:
+  simulator.itdrills.com/gpu.product: h100-80gb
+inventory:
+  devices:
+    preset: h100-80gb
+    count: 8
+    idPrefix: sim-h100
+metrics:
+  enabled: true

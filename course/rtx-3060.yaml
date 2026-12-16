@@ -1,0 +1,13 @@
+# Helm values: 2 simulated RTX 3060 on the node labelled gpu.product=rtx-3060.
+image:
+  repository: ghcr.io/itdrills/gpu-lab-simulator/device-plugin
+  tag: 0.3.0
+nodeSelector:
+  simulator.itdrills.com/gpu.product: rtx-3060
+inventory:
+  devices:
+    preset: rtx-3060
+    count: 2
+    idPrefix: sim-rtx3060
+metrics:
+  enabled: true
