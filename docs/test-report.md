@@ -163,3 +163,19 @@ make cleanup-test        # release + own namespaces only
 ```
 
 Cluster state after the gate (13:16Z): both namespaces gone, no `gpu-sim` objects, all 7 nodes Ready.
+
+## Version 0.4.0 (local kind cluster, no live cluster)
+
+2026-12-17, GitHub Actions on Linux amd64, kind with Kubernetes v1.37.0, commands of
+[quickstart.md](quickstart.md) with an image built from the branch (`make test-quickstart` checks the same):
+
+| Result | Observation |
+|---|---|
+| PASS | 8 H100 and 2 RTX 3060 allocatable, DCGM metrics for both, fault and alert on one node only |
+| PASS | load: no activity without a pod; exactly one busy GPU with the pod name, also in DCGM; idle after the pod |
+| PASS | 4 MI300X allocatable, AMD metric names in Prometheus, alert for an unhealthy AMD GPU |
+| PASS | alert for one node whose metrics are gone while the other node still reports |
+
+The alerts for a pod that fits on no node and for an exhausted GPU model have unit tests only.
+NOT RUN: 0.4.0 on the RKE2 cluster, `amd.com/gpu` compatibility mode in a cluster, AMD's original exporter,
+Windows (WSL 2), Intel Mac.

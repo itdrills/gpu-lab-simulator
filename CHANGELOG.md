@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.0]
+## [0.4.0] - 2026-12-17
 ### Added
 - Load simulation (`load.enabled`, off by default): profiles `training`, `inference` and `leak`
   act while a pod holds the GPU. Utilization, memory, power, clock and temperature change over
