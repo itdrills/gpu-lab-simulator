@@ -82,6 +82,8 @@ func TestParseInvalid(t *testing.T) {
 		"bad domain":          {strings.Replace(validYAML, "simulator.itdrills.com/gpu", "Bad_Domain/gpu", 1), "DNS subdomain"},
 		"reserved domain":     {strings.Replace(validYAML, "simulator.itdrills.com/gpu", "kubernetes.io/gpu", 1), "reserved"},
 		"nvidia without flag": {strings.Replace(validYAML, "simulator.itdrills.com/gpu", "nvidia.com/gpu", 1), "requires compatibilityMode"},
+		"amd without flag":    {strings.Replace(validYAML, "simulator.itdrills.com/gpu", "amd.com/gpu", 1), "requires compatibilityMode"},
+		"other amd name":      {strings.Replace(validYAML, "simulator.itdrills.com/gpu", "amd.com/cpu", 1), "only \"amd.com/gpu\""},
 		"flag without nvidia": {validYAML + "compatibilityMode: true\n", "only valid with"},
 		"other nvidia name":   {strings.Replace(validYAML, "simulator.itdrills.com/gpu", "nvidia.com/mig-1g.10gb", 1), "nvidia.com domain"},
 	}

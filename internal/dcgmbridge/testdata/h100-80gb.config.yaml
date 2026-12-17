@@ -10,6 +10,12 @@
   "device_defaults": {
     "architecture": "hopper",
     "brand": "nvidia",
+    "clocks": {
+      "graphics_current": 345,
+      "graphics_max": 1980,
+      "sm_current": 345,
+      "sm_max": 1980
+    },
     "ecc": {
       "default_mode": "enabled",
       "mode_current": "enabled",

@@ -54,6 +54,13 @@ func TestGolden(t *testing.T) {
 			t.Fatal(err)
 		}
 		golden(t, preset+".config.yaml", c)
+		busy := devices(cfg)
+		busy[0].UtilizationPercent, busy[0].MemoryUtilPercent, busy[0].ClockMHz = 97, 58, 1900
+		o, err := RenderOverrides(busy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		golden(t, preset+".load.yaml", o)
 		for name, faults := range map[string][]v1.Fault{
 			"healthy": nil,
 			"faults": {

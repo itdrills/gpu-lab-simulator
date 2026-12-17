@@ -78,11 +78,23 @@ z() { yq -r "$1" <<<"$mds"; }
 mon="$(render --set metrics.enabled=true --set metrics.serviceMonitor.enabled=true --set metrics.prometheusRule.enabled=true --set metrics.dashboards.enabled=true)"
 [[ "$(yq -r 'select(.kind == "ServiceMonitor") | .spec.endpoints[0].relabelings[0].targetLabel' <<<"$mon")" == "simulated" ]] && pass "ServiceMonitor adds simulated label" || bad "ServiceMonitor label"
 [[ "$(yq -o=json -I=0 'select(.kind == "PrometheusRule") | .spec.groups' <<<"$mon")" == "$(yq -o=json -I=0 '.groups' "$chart/files/alerts.yaml")" ]] && pass "PrometheusRule equals tested rules" || bad "PrometheusRule content"
-for d in fleet device; do
+for d in fleet device amd; do
   [[ "$(yq -r "select(.kind == \"ConfigMap\" and .metadata.name == \"t-dcgm-exporter-dashboards\") | .data[\"$d.json\"]" <<<"$mon" | jq -r .uid)" == "gpu-sim-$d" ]] && pass "dashboard $d" || bad "dashboard $d"
 done
 # Every DCGM query must be limited to simulated GPUs.
-[[ -z "$(jq -r '.. | .expr? // empty' "$chart"/files/dashboards/*.json | grep -oE 'DCGM_[A-Z_]+(\{[^}]*)?' | grep -v 'simulated="true"' || true)" ]] && pass "dashboard queries only match simulated GPUs" || bad "dashboard query without simulated label"
+[[ -z "$(jq -r '.. | .expr? // empty' "$chart"/files/dashboards/*.json | grep -oE '(DCGM_[A-Z_]+|gpu_[a-z_]+)(\{[^}]*)?' | grep -v 'simulated="true"' || true)" ]] && pass "dashboard queries only match simulated GPUs" || bad "dashboard query without simulated label"
+
+# Load simulation (ADR 0010): off by default, one more read-only host mount.
+ld="$(render --set load.enabled=true | yq 'select(.kind == "DaemonSet")')"
+[[ "$(yq -r '[.spec.template.spec.volumes[] | select(.hostPath) | .hostPath.path] | sort | join(" ")' <<<"$ld")" == "/var/lib/kubelet/device-plugins /var/lib/kubelet/pod-resources" ]] && pass "load: host mounts" || bad "load host mounts"
+[[ "$(yq -r '.spec.template.spec.containers[0].volumeMounts[] | select(.name == "pod-resources") | .readOnly' <<<"$ld")" == "true" ]] && pass "load: mount is read-only" || bad "load mount"
+[[ "$(yq -r '.spec.template.spec.containers[0].args[]' <<<"$ld" | grep -c '^-load-interval=10s$')" == "1" ]] && pass "load: interval" || bad "load interval"
+
+# AMD presets (ADR 0011): own exporter, no NVIDIA image.
+amd="$(render --set metrics.enabled=true --set inventory.devices.preset=mi300x)"
+[[ "$(grep -ciE 'nvcr|nvml|dcgm' <<<"$amd")" == "0" ]] && pass "amd: no NVIDIA parts" || bad "amd: NVIDIA parts rendered"
+[[ "$(yq -r 'select(.kind == "Service") | .metadata.name + " " + (.spec.ports[0].port | tostring)' <<<"$amd")" == "t-amd-exporter 5000" ]] && pass "amd: service" || bad "amd service"
+if command -v kubeconform >/dev/null; then kubeconform -strict <<<"$amd" >/dev/null && pass "kubeconform amd" || bad "kubeconform amd"; fi
 
 expect_fail() { local name="$1"; shift; if helm template t "$chart" "$@" >/dev/null 2>&1; then bad "$name accepted"; else pass "$name rejected"; fi; }
 expect_fail "missing image"   
@@ -95,6 +107,7 @@ expect_fail "kubelet.sock"    --set image.repository=x --set socketName=kubelet.
 expect_fail "bad digest"      --set image.repository=x --set image.digest=latest
 expect_fail "bad state mode"  --set image.repository=x --set state.mode=etcd
 expect_fail "metrics without crd state" --set image.repository=x --set metrics.enabled=true --set state.mode=none
+expect_fail "load without crd state" --set image.repository=x --set load.enabled=true --set state.mode=none
 expect_fail "rules without metrics" --set image.repository=x --set metrics.prometheusRule.enabled=true
 expect_fail "unpinned exporter" --set image.repository=x --set metrics.exporterImage=nvcr.io/nvidia/k8s/dcgm-exporter:latest
 expect_fail "unknown preset"  --set image.repository=x --set inventory.devices.preset=v100

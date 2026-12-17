@@ -61,6 +61,7 @@ type mockOverride struct {
 	Memory      mockMemory      `json:"memory"`
 	Power       mockPower       `json:"power"`
 	Utilization mockUtilization `json:"utilization"`
+	Clocks      mockClocks      `json:"clocks"`
 	Failure     *mockFailure    `json:"failure,omitempty"`
 }
 
@@ -78,7 +79,13 @@ type mockPower struct {
 }
 
 type mockUtilization struct {
-	GPU int `json:"gpu"`
+	GPU    int `json:"gpu"`
+	Memory int `json:"memory"`
+}
+
+type mockClocks struct {
+	Graphics int `json:"graphics_current"`
+	SM       int `json:"sm_current"`
 }
 
 type mockFailure struct {
@@ -111,6 +118,10 @@ func RenderConfig(cfg inventory.Config, devs []v1.DeviceStatus) ([]byte, error) 
 			"min_limit_mw": 1000, // low, because nvml-mock clamps the draw to it
 		},
 		"thermal": map[string]any{"temperature_gpu_c": tel.IdleTempC},
+		"clocks": map[string]any{
+			"graphics_current": tel.IdleClockMHz, "graphics_max": tel.MaxClockMHz,
+			"sm_current": tel.IdleClockMHz, "sm_max": tel.MaxClockMHz,
+		},
 		// dcgm-exporter does not start without PCIe link data.
 		"pcie": map[string]any{
 			"max_link_gen": 4, "current_link_gen": 4, "max_link_width": 16, "current_link_width": 16,
@@ -151,7 +162,8 @@ func RenderOverrides(devs []v1.DeviceStatus) ([]byte, error) {
 			Thermal:     mockThermal{GPU: d.TemperatureC},
 			Memory:      mockMemory{UsedBytes: d.MemoryUsedMiB * mib, FreeBytes: (d.MemoryMiB - d.MemoryUsedMiB) * mib},
 			Power:       mockPower{CurrentDrawMW: d.PowerDrawW * 1000},
-			Utilization: mockUtilization{GPU: d.UtilizationPercent},
+			Utilization: mockUtilization{GPU: d.UtilizationPercent, Memory: d.MemoryUtilPercent},
+			Clocks:      mockClocks{Graphics: d.ClockMHz, SM: d.ClockMHz},
 		}
 		if slices.Contains(d.Faults, v1.FaultUnhealthy) {
 			m.Failure = &mockFailure{Mode: "ecc_uncorrectable", Xid: mockXid{Code: xidDoubleBitECC}}

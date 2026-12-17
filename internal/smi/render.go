@@ -35,17 +35,19 @@ type field struct {
 }
 
 var fields = map[string]field{
-	"index":           {"", func(d v1.DeviceStatus) string { return strconv.Itoa(d.Index) }},
-	"uuid":            {"", func(d v1.DeviceStatus) string { return d.UUID }},
-	"name":            {"", func(d v1.DeviceStatus) string { return d.Model }},
-	"memory.total":    {"MiB", func(d v1.DeviceStatus) string { return strconv.FormatInt(d.MemoryMiB, 10) }},
-	"memory.used":     {"MiB", func(d v1.DeviceStatus) string { return strconv.FormatInt(d.MemoryUsedMiB, 10) }},
-	"memory.free":     {"MiB", func(d v1.DeviceStatus) string { return strconv.FormatInt(d.MemoryMiB-d.MemoryUsedMiB, 10) }},
-	"temperature.gpu": {"", func(d v1.DeviceStatus) string { return strconv.Itoa(d.TemperatureC) }},
-	"power.draw":      {"W", func(d v1.DeviceStatus) string { return fmt.Sprintf("%.2f", float64(d.PowerDrawW)) }},
-	"power.limit":     {"W", func(d v1.DeviceStatus) string { return fmt.Sprintf("%.2f", float64(d.PowerLimitW)) }},
-	"utilization.gpu": {"%", func(d v1.DeviceStatus) string { return strconv.Itoa(d.UtilizationPercent) }},
-	"driver_version":  {"", func(v1.DeviceStatus) string { return DriverVersion }},
+	"index":              {"", func(d v1.DeviceStatus) string { return strconv.Itoa(d.Index) }},
+	"uuid":               {"", func(d v1.DeviceStatus) string { return d.UUID }},
+	"name":               {"", func(d v1.DeviceStatus) string { return d.Model }},
+	"memory.total":       {"MiB", func(d v1.DeviceStatus) string { return strconv.FormatInt(d.MemoryMiB, 10) }},
+	"memory.used":        {"MiB", func(d v1.DeviceStatus) string { return strconv.FormatInt(d.MemoryUsedMiB, 10) }},
+	"memory.free":        {"MiB", func(d v1.DeviceStatus) string { return strconv.FormatInt(d.MemoryMiB-d.MemoryUsedMiB, 10) }},
+	"temperature.gpu":    {"", func(d v1.DeviceStatus) string { return strconv.Itoa(d.TemperatureC) }},
+	"power.draw":         {"W", func(d v1.DeviceStatus) string { return fmt.Sprintf("%.2f", float64(d.PowerDrawW)) }},
+	"power.limit":        {"W", func(d v1.DeviceStatus) string { return fmt.Sprintf("%.2f", float64(d.PowerLimitW)) }},
+	"utilization.memory": {"%", func(d v1.DeviceStatus) string { return strconv.Itoa(d.MemoryUtilPercent) }},
+	"clocks.sm":          {"MHz", func(d v1.DeviceStatus) string { return strconv.Itoa(d.ClockMHz) }},
+	"utilization.gpu":    {"%", func(d v1.DeviceStatus) string { return strconv.Itoa(d.UtilizationPercent) }},
+	"driver_version":     {"", func(v1.DeviceStatus) string { return DriverVersion }},
 }
 
 // Filter keeps only the devices whose IDs appear in the comma-separated list

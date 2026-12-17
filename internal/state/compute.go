@@ -65,6 +65,7 @@ func Compute(cfg inventory.Config, nodeName string, spec v1.GPUSimNodeSpec) Resu
 			TemperatureC: tel.IdleTempC,
 			PowerDrawW:   tel.IdlePowerW,
 			PowerLimitW:  tel.PowerLimitW,
+			ClockMHz:     tel.IdleClockMHz,
 			Health:       v1.HealthHealthy,
 		}
 		faults := byDevice[d.ID]

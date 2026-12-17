@@ -1,5 +1,5 @@
 # Scrape configuration of the quickstart Prometheus (docs/quickstart.md).
-# Same jobs as examples/monitoring/prometheus-config.yml, but for both course releases.
+# Same jobs as examples/monitoring/prometheus-config.yml, but for all releases of the quickstart.
 global:
   scrape_interval: 5s
   evaluation_interval: 5s
@@ -14,6 +14,15 @@ scrape_configs:
         refresh_interval: 5s
     relabel_configs:
       - {target_label: simulated, replacement: "true"}
+  # Only with an AMD preset on the second node; no target otherwise.
+  - job_name: simulated-amd-gpus
+    dns_sd_configs:
+      - names: [gpu-sim-amd-amd-exporter.gpu-lab-simulator.svc]
+        type: A
+        port: 5000
+        refresh_interval: 5s
+    relabel_configs:
+      - {target_label: simulated, replacement: "true"}
   # The scheduler's view of the GPUs.
   - job_name: kube-state-metrics
     scrape_interval: 10s
@@ -22,5 +31,5 @@ scrape_configs:
       - targets: ["kube-state-metrics:8080"]
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: kube_node_status_capacity|kube_node_status_allocatable|kube_pod_container_resource_requests|kube_pod_status_phase
+        regex: kube_node_status_capacity|kube_node_status_allocatable|kube_pod_container_resource_requests|kube_pod_status_phase|kube_pod_status_unschedulable
         action: keep

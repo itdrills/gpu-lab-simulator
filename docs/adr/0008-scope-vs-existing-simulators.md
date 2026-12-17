@@ -44,7 +44,7 @@ runs a privileged DaemonSet and writes driver files to host paths.
 - Learners who need real NVIDIA components (`dcgm-exporter`, DCGM metric names, GPU
   Operator) are better served by nvml-mock. README says so.
 - Phase 3 must be re-scoped before it starts: decide between own `gpu_sim_*` metrics
-  and nvml-mock with the real `dcgm-exporter` for the monitoring course. Own metrics
+  and nvml-mock with the real `dcgm-exporter` for monitoring. Own metrics
   only pay off if they add alert rules with tests and scenarios tied to `GPUSimNode`.
 - The comparison ages quickly, as both projects are active. Re-check it before a
   public release.

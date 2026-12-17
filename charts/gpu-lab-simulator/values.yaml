@@ -12,11 +12,12 @@ imagePullSecrets: []
 # All values are simulation metadata: no GPU, no CUDA, no memory reservation.
 inventory:
   resourceName: simulator.itdrills.com/gpu
-  # Must be true to advertise nvidia.com/gpu (isolated test clusters only).
+  # Must be true to advertise nvidia.com/gpu or amd.com/gpu (isolated test clusters only).
   compatibilityMode: false
   devices:
     count: 8
-    # Model preset: h100-80gb, a100-80gb, a100-40gb, l40s, rtx-3090, rtx-3060.
+    # Model preset: h100-80gb, a100-80gb, a100-40gb, l40s, rtx-3090, rtx-3060,
+    # mi300x (AMD).
     # Sets model, memory and simulated telemetry; model/memoryMiB override it.
     preset: h100-80gb
     # model: NVIDIA H100 80GB HBM3
@@ -27,11 +28,20 @@ kubelet:
   # Verify on the target node; RKE2 uses the kubelet default unless
   # --root-dir was changed.
   devicePluginPath: /var/lib/kubelet/device-plugins
+  # Mounted read-only, and only with load.enabled.
+  podResourcesPath: /var/lib/kubelet/pod-resources
 
 # Shared state: "crd" stores faults/status in a GPUSimNode object (namespaced
 # Role, token mounted); "none" is the static MVP behaviour without API access.
 state:
   mode: crd
+
+# Load simulation: utilization, memory, power and temperature of a GPU follow a
+# profile (gpu-sim load set) while a pod holds it. Needs state.mode=crd. The
+# status then names the pods that hold the GPUs, also from other namespaces.
+load:
+  enabled: false
+  intervalSeconds: 10
 
 rbac:
   # Roles without bindings; bind them to people or lab service accounts.
@@ -67,7 +77,8 @@ priorityClassName: ""
 
 podAnnotations: {}
 
-# DCGM metrics of the SIMULATED devices (ADR 0009): an unmodified dcgm-exporter
+# Metrics of the SIMULATED devices. AMD presets: own exporter with AMD metric
+# names (ADR 0011). Otherwise DCGM metrics (ADR 0009): an unmodified dcgm-exporter
 # on NVIDIA's mock NVML library, driven by GPUSimNode. Needs state.mode=crd.
 # The raw metrics look like those of real GPUs; the simulated="true" label is
 # added by the scrape configuration (see serviceMonitor below).

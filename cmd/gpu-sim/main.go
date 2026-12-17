@@ -9,6 +9,8 @@
 //	gpu-sim [global flags] fault inject --node N --device ID --type unhealthy|overtemp|mempressure [--reason R]
 //	gpu-sim [global flags] fault inject --node N --type plugin-outage
 //	gpu-sim [global flags] fault clear --node N (--device ID [--type T] | --type plugin-outage | --all)
+//	gpu-sim [global flags] load set --node N (--device ID | --all) --profile training|inference|leak
+//	gpu-sim [global flags] load clear --node N (--device ID | --all)
 //
 // Global flags: --kubeconfig, --context, -n/--namespace, -o table|json.
 // Exit codes: 0 ok, 1 API/runtime error, 2 usage/validation error.
@@ -92,7 +94,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		_, _ = fmt.Fprintln(stderr, "missing command (want list, status, fault)")
+		_, _ = fmt.Fprintln(stderr, "missing command (want list, status, fault, load)")
 		return exitUsage
 	}
 
@@ -104,8 +106,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = cmdStatus(g, rest[1:])
 	case "fault":
 		err = cmdFault(g, rest[1:], stderr)
+	case "load":
+		err = cmdLoad(g, rest[1:], stderr)
 	default:
-		err = usagef("unknown command %q (want list, status, fault)", rest[0])
+		err = usagef("unknown command %q (want list, status, fault, load)", rest[0])
 	}
 	if err == nil {
 		return exitOK

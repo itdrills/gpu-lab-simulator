@@ -85,7 +85,8 @@
                 "a100-40gb",
                 "l40s",
                 "rtx-3090",
-                "rtx-3060"
+                "rtx-3060",
+                "mi300x"
               ]
             }
           },
@@ -112,6 +113,10 @@
       ],
       "properties": {
         "devicePluginPath": {
+          "type": "string",
+          "pattern": "^/.+[^/]$"
+        },
+        "podResourcesPath": {
           "type": "string",
           "pattern": "^/.+[^/]$"
         }
@@ -267,6 +272,20 @@
               }
             }
           }
+        }
+      }
+    },
+    "load": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "intervalSeconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 300
         }
       }
     }

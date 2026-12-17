@@ -9,7 +9,7 @@ troubleshooting without physical GPUs.
 > VRAM reservation. A real GPU container (e.g. vLLM) will **not** run on these
 > devices. All values are simulation metadata and are labelled as such.
 
-Status: 0.3.0, for courses and test clusters. Test results: [docs/test-report.md](docs/test-report.md), ideas: [ROADMAP.md](ROADMAP.md).
+Status: 0.4.0, for learning and test clusters. Test results: [docs/test-report.md](docs/test-report.md), ideas: [ROADMAP.md](ROADMAP.md).
 
 ## How it works
 
@@ -47,6 +47,20 @@ Fault types: `unhealthy` (the kubelet stops assigning the device), `overtemp`
 are never evicted. Faults survive plugin restarts because they are stored in etcd.
 See [docs/cli.md](docs/cli.md) and [ADR 0007](docs/adr/0007-state-crd.md).
 
+### Simulated load (optional)
+
+`load.enabled=true` lets utilization, memory, power, clock and temperature follow the pods.
+A profile acts only while a pod holds the GPU:
+
+```bash
+gpu-sim load set --node <node> --all --profile training   # or inference, leak
+gpu-sim load clear --node <node> --all
+```
+
+As on real GPUs, the card warms up slowly, devices differ by a few degrees, and an overheated
+GPU lowers its clock while utilization stays high. The numbers come from a simple model, not
+from measurements ([ADR 0010](docs/adr/0010-load-simulation.md)).
+
 ### GPU metrics, alerts and dashboards (optional)
 
 `metrics.enabled=true` adds a second, unprivileged DaemonSet: the unmodified NVIDIA
@@ -62,34 +76,37 @@ scripts/monitoring.sh down
 **Raw `/metrics` output looks like real GPUs**: names and model strings are the original ones.
 The label `simulated="true"` is added while scraping, by the chart's `ServiceMonitor` or by the
 example Prometheus. The chart creates no `ServiceMonitor`, `PrometheusRule` or dashboard unless
-asked. Utilization is always 0, there is no load model. See
-[ADR 0009](docs/adr/0009-dcgm-metrics-from-gpusimnode.md).
+asked. See [ADR 0009](docs/adr/0009-dcgm-metrics-from-gpusimnode.md).
+
+With the AMD preset `mi300x`, a small exporter of this project serves the same state under the
+metric names of AMD's Device Metrics Exporter ([ADR 0011](docs/adr/0011-amd-gpus.md)).
 
 `--with-ksm` creates a temporary ClusterRole that may list nodes and pods; `down` removes it.
 
 ## Quickstart on your own machine
 
-A local `kind` cluster with one node of 8 simulated H100 and one of 2 simulated RTX 3060. No GPU needed.
+A local `kind` cluster with one node of 8 simulated H100 and one of 2 simulated RTX 3060 or 4 simulated MI300X. No GPU needed.
 
-Commands: [docs/quickstart.md](docs/quickstart.md). `make test-course` runs them and checks both nodes.
+Commands: [docs/quickstart.md](docs/quickstart.md). `make test-quickstart` runs them and checks both nodes.
 
 ## Quickstart (test cluster)
 
 Prerequisites: a dedicated worker labelled `simulator.itdrills.com/enabled=true`
-(optionally tainted `simulator.itdrills.com/gpu=true:NoSchedule`), an image
-registry the cluster can pull from, and the device-plugin directory verified on
-that node (default `/var/lib/kubelet/device-plugins`).
+(optionally tainted `simulator.itdrills.com/gpu=true:NoSchedule`), access to
+`ghcr.io`, and the device-plugin directory verified on that node (default `/var/lib/kubelet/device-plugins`).
 
 ```bash
-make ci                                     # unit, race, lint, helm, vuln
-make image-push IMAGE=<registry>/gpu-lab-simulator/device-plugin
 kubectl create namespace gpu-lab-simulator
+kubectl label node <sim-node> simulator.itdrills.com/enabled=true
 kubectl label namespace gpu-lab-simulator pod-security.kubernetes.io/enforce=privileged
 helm install gpu-sim charts/gpu-lab-simulator -n gpu-lab-simulator \
-  --set image.repository=<registry>/gpu-lab-simulator/device-plugin
+  --set image.repository=ghcr.io/itdrills/gpu-lab-simulator/device-plugin
 kubectl get node <sim-node> -o jsonpath='{.status.allocatable}'
+kubectl create namespace gpu-sim-e2e
 kubectl apply -f examples/workloads/gpu-test-pod.yaml
 ```
+
+To use your own build, push it with `make image-push IMAGE=<registry>/gpu-lab-simulator/device-plugin`.
 
 Without a registry, `make import-images IMPORT_IMAGES="<oci-archive>=<registry/repo:tag> ..."`
 streams single-platform OCI archives over SSH into the sim node's containerd
@@ -104,10 +121,10 @@ change. See [docs/testing.md](docs/testing.md).
 ## Configuration
 
 ```yaml
-resourceName: simulator.itdrills.com/gpu   # or nvidia.com/gpu + compatibilityMode: true
+resourceName: simulator.itdrills.com/gpu   # or nvidia.com/gpu, amd.com/gpu + compatibilityMode: true
 devices:
   count: 8            # 1..64
-  preset: h100-80gb   # or a100-80gb, a100-40gb, l40s, rtx-3090, rtx-3060
+  preset: h100-80gb   # or a100-80gb, a100-40gb, l40s, rtx-3090, rtx-3060, mi300x
   # model/memoryMiB override the preset (metadata only, nothing is reserved)
   idPrefix: sim-h100  # IDs: sim-h100-0..7, stable across restarts
 ```
@@ -115,15 +132,15 @@ devices:
 Invalid configuration is rejected with a clear error
 (`gpu-sim-device-plugin validate -config FILE`).
 
-`nvidia.com/gpu` compatibility mode is only for isolated test clusters without
-any real NVIDIA device plugin, GPU Operator or real GPUs
+Compatibility mode is only for isolated test clusters without any real GPUs, vendor
+device plugin or GPU Operator
 ([ADR 0002](docs/adr/0002-resource-names.md)).
 
 ## Upgrade
 
 Helm installs the CRD from `crds/` only on the first install, never on
-`helm upgrade`. Apply it explicitly before upgrading. This is required from 0.1.0 to
-0.2.0, otherwise the plugin stays unregistered (fail-closed) and logs
+`helm upgrade`. Apply it explicitly before every upgrade. From 0.3.0 to 0.4.0 it adds the load
+fields; without it the API server drops them. From 0.1.0 to 0.2.0 it is required, otherwise the plugin stays unregistered (fail-closed) and logs
 `CRD gpusimnodes.simulator.itdrills.com is not installed`:
 
 ```bash
@@ -173,8 +190,14 @@ The optional metrics use the mock library of nvml-mock with the unmodified
 See [SECURITY.md](SECURITY.md) and [ADR 0004](docs/adr/0004-deployment-and-security.md):
 one narrow hostPath, not privileged, all capabilities dropped, no network
 port, and in the default `state.mode=crd` only a namespaced Role for its own
-GPUSimNode objects (no ClusterRole).
+GPUSimNode objects (no ClusterRole). `load.enabled=true` adds one read-only hostPath, the
+kubelet's pod-resources socket, and writes the names of pods that hold a GPU into `GPUSimNode`.
+
+## Courses
+The simulator is free and works on its own, without an account or a course. If you want guided,
+hands-on material on Kubernetes and GPU infrastructure, see the courses at
+[itdrills.com](https://itdrills.com/).
 
 ## License
-Apache-2.0, see [LICENSE](LICENSE). NVIDIA product names are trademarks of their owner; this project is not
-affiliated with NVIDIA.
+Apache-2.0, see [LICENSE](LICENSE). NVIDIA and AMD product names are trademarks of their owners; this
+project is not affiliated with NVIDIA or AMD.

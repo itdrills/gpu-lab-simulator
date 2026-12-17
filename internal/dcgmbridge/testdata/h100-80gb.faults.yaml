@@ -13,7 +13,12 @@
         "current_draw_mw": 70000
       },
       "utilization": {
-        "gpu": 0
+        "gpu": 0,
+        "memory": 0
+      },
+      "clocks": {
+        "graphics_current": 345,
+        "sm_current": 345
       }
     },
     "1": {
@@ -28,7 +33,12 @@
         "current_draw_mw": 70000
       },
       "utilization": {
-        "gpu": 0
+        "gpu": 0,
+        "memory": 0
+      },
+      "clocks": {
+        "graphics_current": 345,
+        "sm_current": 345
       }
     },
     "2": {
@@ -43,7 +53,12 @@
         "current_draw_mw": 70000
       },
       "utilization": {
-        "gpu": 0
+        "gpu": 0,
+        "memory": 0
+      },
+      "clocks": {
+        "graphics_current": 345,
+        "sm_current": 345
       }
     },
     "3": {
@@ -58,7 +73,12 @@
         "current_draw_mw": 70000
       },
       "utilization": {
-        "gpu": 0
+        "gpu": 0,
+        "memory": 0
+      },
+      "clocks": {
+        "graphics_current": 345,
+        "sm_current": 345
       },
       "failure": {
         "mode": "ecc_uncorrectable",

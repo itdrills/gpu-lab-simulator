@@ -68,8 +68,8 @@ ECC is enabled for every model, also for those without ECC in reality (RTX 3060)
 ### Alerts
 - `DCGM_FI_DEV_XID_ERROR` keeps the last Xid until the exporter restarts. An alert on its
   value would never resolve. The unhealthy alert therefore uses
-  `DCGM_FI_DEV_ECC_DBE_VOL_TOTAL > 0`: the counter returns to 0 on recovery. This is a lesson
-  in the course, not something to hide. `DCGM_EXP_XID_ERRORS_TOTAL` counts the occurrences.
+  `DCGM_FI_DEV_ECC_DBE_VOL_TOTAL > 0`: the counter returns to 0 on recovery. This is worth
+  knowing for real GPUs too. `DCGM_EXP_XID_ERRORS_TOTAL` counts the occurrences.
 - Further rules: high temperature, memory pressure, missing metrics, GPU shortage. The
   shortage rule needs kube-state-metrics.
 - All rules get `promtool` unit tests, including the resolve case.

@@ -1,0 +1,15 @@
+# Helm values: 4 simulated AMD MI300X, on the second worker instead of the RTX 3060.
+image:
+  repository: ghcr.io/itdrills/gpu-lab-simulator/device-plugin
+  tag: 0.4.0
+nodeSelector:
+  simulator.itdrills.com/gpu.product: rtx-3060
+inventory:
+  devices:
+    preset: mi300x
+    count: 4
+    idPrefix: sim-mi300x
+load:
+  enabled: true
+metrics:
+  enabled: true

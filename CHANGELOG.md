@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.0]
+### Added
+- Load simulation (`load.enabled`, off by default): profiles `training`, `inference` and `leak`
+  act while a pod holds the GPU. Utilization, memory, power, clock and temperature change over
+  time, differ per device, and an overheated GPU throttles (ADR 0010).
+- `gpu-sim load set|clear`; `gpu-sim status` shows pod, load and clock when load is enabled.
+- Simulated AMD Instinct MI300X (`preset: mi300x`), optional resource name `amd.com/gpu`, and
+  an exporter with AMD metric names, alerts and a dashboard (ADR 0011).
+- Alerts: a single node without GPU metrics, a GPU pod that fits on no node, no free GPU of a model.
+- SM clock and memory utilization in DCGM metrics, dashboard and `gpu-sim-smi`
+  (`clocks.sm`, `utilization.memory`).
+
+### Changed
+- Local cluster files moved from `course/` to `examples/kind/`; the cluster is now called
+  `gpu-lab`, and `make test-course` is now `make test-quickstart`.
+
+### Upgrade notes (0.3.0 → 0.4.0)
+- Apply the CRD first: `kubectl apply --server-side -f charts/gpu-lab-simulator/crds/`,
+  then `helm upgrade` with `--reset-then-reuse-values`.
+- The example Prometheus configuration keeps one more metric, `kube_pod_status_unschedulable`.
+  The new pod alerts need it.
+
 ## [0.3.0]
 ### Added
 - Optional DCGM metrics (`metrics.enabled`): unmodified `dcgm-exporter` fed from

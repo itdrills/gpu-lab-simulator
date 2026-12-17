@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "devices": {
+    "0": {
+      "thermal": {
+        "temperature_gpu_c": 34
+      },
+      "memory": {
+        "used_bytes": 0,
+        "free_bytes": 12884901888
+      },
+      "power": {
+        "current_draw_mw": 15000
+      },
+      "utilization": {
+        "gpu": 97,
+        "memory": 58
+      },
+      "clocks": {
+        "graphics_current": 1900,
+        "sm_current": 1900
+      }
+    },
+    "1": {
+      "thermal": {
+        "temperature_gpu_c": 34
+      },
+      "memory": {
+        "used_bytes": 0,
+        "free_bytes": 12884901888
+      },
+      "power": {
+        "current_draw_mw": 15000
+      },
+      "utilization": {
+        "gpu": 0,
+        "memory": 0
+      },
+      "clocks": {
+        "graphics_current": 210,
+        "sm_current": 210
+      }
+    },
+    "2": {
+      "thermal": {
+        "temperature_gpu_c": 34
+      },
+      "memory": {
+        "used_bytes": 0,
+        "free_bytes": 12884901888
+      },
+      "power": {
+        "current_draw_mw": 15000
+      },
+      "utilization": {
+        "gpu": 0,
+        "memory": 0
+      },
+      "clocks": {
+        "graphics_current": 210,
+        "sm_current": 210
+      }
+    },
+    "3": {
+      "thermal": {
+        "temperature_gpu_c": 34
+      },
+      "memory": {
+        "used_bytes": 0,
+        "free_bytes": 12884901888
+      },
+      "power": {
+        "current_draw_mw": 15000
+      },
+      "utilization": {
+        "gpu": 0,
+        "memory": 0
+      },
+      "clocks": {
+        "graphics_current": 210,
+        "sm_current": 210
+      }
+    }
+  }
+}

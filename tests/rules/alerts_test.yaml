@@ -120,3 +120,86 @@ tests:
           - exp_labels: {simulated: "true", severity: info}
             exp_annotations: {summary: "SIMULATED: pods request 3 GPUs, more than the cluster can allocate"}
       - {eval_time: 120s, alertname: SimGPUShortage, exp_alerts: []}
+
+  - name: AMD GPUs use AMD metric names
+    interval: 10s
+    input_series:
+      - {series: 'gpu_health{gpu_id="1",hostname="n3",simulated="true"}', values: '1x3 0x6 1x5'}
+      - {series: 'gpu_health{gpu_id="0",hostname="real"}', values: '0x15'}
+      - {series: 'gpu_junction_temperature{gpu_id="2",hostname="n3",simulated="true"}', values: '38 95x6 38x5'}
+      - {series: 'gpu_used_vram{gpu_id="3",hostname="n3",simulated="true"}', values: '0 95x6 0x5'}
+      - {series: 'gpu_total_vram{gpu_id="3",hostname="n3",simulated="true"}', values: '100x15'}
+    alert_rule_test:
+      - eval_time: 50s
+        alertname: SimAMDGPUUnhealthy
+        exp_alerts:
+          - exp_labels: {gpu_id: "1", hostname: n3, simulated: "true", severity: critical}
+            exp_annotations:
+              summary: "SIMULATED: AMD GPU 1 on n3 is unhealthy"
+              description: "Compare with 'gpu-sim status n3'. The scheduler no longer assigns this GPU; running pods keep it."
+      - {eval_time: 120s, alertname: SimAMDGPUUnhealthy, exp_alerts: []}
+      - eval_time: 40s
+        alertname: SimAMDGPUHighTemperature
+        exp_alerts:
+          - exp_labels: {gpu_id: "2", hostname: n3, simulated: "true", severity: warning}
+            exp_annotations: {summary: "SIMULATED: AMD GPU 2 on n3 is at 95 °C"}
+      - {eval_time: 80s, alertname: SimAMDGPUHighTemperature, exp_alerts: []}
+      - eval_time: 40s
+        alertname: SimAMDGPUMemoryPressure
+        exp_alerts:
+          - exp_labels: {gpu_id: "3", hostname: n3, simulated: "true", severity: warning}
+            exp_annotations:
+              summary: "SIMULATED: AMD GPU 3 on n3 uses 95% of its memory"
+              description: "The GPU stays schedulable: memory pressure is not a health problem."
+      - {eval_time: 80s, alertname: SimAMDGPUMemoryPressure, exp_alerts: []}
+      - {eval_time: 60s, alertname: SimGPUMetricsMissing, exp_alerts: []} # AMD only is fine
+
+  - name: one silent node among several
+    interval: 10s
+    input_series:
+      - {series: 'kube_node_status_capacity{node="n1",resource="simulator_itdrills_com_gpu"}', values: '8x30'}
+      - {series: 'kube_node_status_capacity{node="n2",resource="simulator_itdrills_com_gpu"}', values: '2x30'}
+      - {series: 'kube_node_status_capacity{node="n3",resource="simulator_itdrills_com_gpu"}', values: '4x30'}
+      - {series: 'kube_node_status_capacity{node="n4",resource="simulator_itdrills_com_gpu"}', values: '0x30'}
+      - {series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",hostname="n1",simulated="true"}', values: '33x30'}
+      - {series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",hostname="n2",simulated="true"}', values: '33 stale _x10 33x18'}
+      - {series: 'gpu_junction_temperature{gpu_id="0",hostname="n3",simulated="true"}', values: '38x30'}
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: SimGPUNodeMetricsMissing
+        exp_alerts:
+          - exp_labels: {node: n2, resource: simulator_itdrills_com_gpu, simulated: "true", severity: warning}
+            exp_annotations: {summary: "SIMULATED: node n2 has 2 GPUs but reports no GPU metrics"}
+      - {eval_time: 90s, alertname: SimGPUMetricsMissing, exp_alerts: []}
+      - {eval_time: 200s, alertname: SimGPUNodeMetricsMissing, exp_alerts: []}
+
+  - name: a pod waits for one model while another model is free
+    interval: 10s
+    input_series:
+      - {series: 'kube_node_status_allocatable{node="n1",resource="simulator_itdrills_com_gpu"}', values: '8x30'}
+      - {series: 'kube_node_status_allocatable{node="n2",resource="simulator_itdrills_com_gpu"}', values: '2x30'}
+      - {series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",hostname="n1",modelName="H100",simulated="true"}', values: '33x30'}
+      - {series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="1",hostname="n1",modelName="H100",simulated="true"}', values: '33x30'}
+      - {series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{gpu="0",hostname="n2",modelName="RTX",simulated="true"}', values: '34x30'}
+      - {series: 'kube_pod_container_resource_requests{namespace="a",pod="p1",container="c",node="n2",resource="simulator_itdrills_com_gpu"}', values: '2x30'}
+      - {series: 'kube_pod_status_phase{namespace="a",pod="p1",phase="Running"}', values: '1x12 0x17'}
+      - {series: 'kube_pod_container_resource_requests{namespace="a",pod="p2",container="c",resource="simulator_itdrills_com_gpu"}', values: '1x30'}
+      - {series: 'kube_pod_status_phase{namespace="a",pod="p2",phase="Pending"}', values: '1x30'}
+      - {series: 'kube_pod_status_unschedulable{namespace="a",pod="p2"}', values: '1x12 stale'}
+      - {series: 'kube_pod_status_unschedulable{namespace="a",pod="cpu"}', values: '1x30'}
+    alert_rule_test:
+      - {eval_time: 60s, alertname: SimGPUShortage, exp_alerts: []} # 3 requested, 10 allocatable
+      - eval_time: 60s
+        alertname: SimGPUPodUnschedulable
+        exp_alerts:
+          - exp_labels: {namespace: a, pod: p2, simulated: "true", severity: info}
+            exp_annotations:
+              summary: "SIMULATED: pod a/p2 wants GPUs but fits on no node"
+              description: "Check the number of GPUs per node and the node selector of the pod."
+      - eval_time: 60s
+        alertname: SimGPUModelExhausted
+        exp_alerts:
+          - exp_labels: {model: RTX, simulated: "true", severity: info}
+            exp_annotations: {summary: "SIMULATED: no free RTX left while a GPU pod is waiting"}
+      - {eval_time: 250s, alertname: SimGPUPodUnschedulable, exp_alerts: []}
+      - {eval_time: 250s, alertname: SimGPUModelExhausted, exp_alerts: []}

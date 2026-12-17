@@ -15,7 +15,7 @@ cd gpu-lab-simulator
 Use the file for your machine: `darwin-arm64`, `darwin-amd64`, `linux-amd64` or `linux-arm64`.
 
 ```bash
-curl -fL --create-dirs -o bin/gpu-sim https://github.com/itdrills/gpu-lab-simulator/releases/download/v0.3.0/gpu-sim-darwin-arm64
+curl -fL --create-dirs -o bin/gpu-sim https://github.com/itdrills/gpu-lab-simulator/releases/download/v0.4.0/gpu-sim-darwin-arm64
 chmod +x bin/gpu-sim
 export PATH="$PWD/bin:$PATH"
 ```
@@ -23,14 +23,14 @@ export PATH="$PWD/bin:$PATH"
 ## 2. Cluster
 
 ```bash
-kind create cluster --config course/kind.yaml
+kind create cluster --config examples/kind/cluster.yaml
 kubectl wait --for=condition=Ready node --all --timeout=3m
 ```
 
 ## 3. Simulator with 8 H100
 
 ```bash
-helm install gpu-sim charts/gpu-lab-simulator -n gpu-lab-simulator --create-namespace -f course/h100.yaml
+helm install gpu-sim charts/gpu-lab-simulator -n gpu-lab-simulator --create-namespace -f examples/kind/h100.yaml
 kubectl -n gpu-lab-simulator rollout status daemonset/gpu-sim-device-plugin --timeout=10m
 kubectl -n gpu-lab-simulator rollout status daemonset/gpu-sim-dcgm-exporter --timeout=10m
 ```
@@ -41,7 +41,7 @@ Wait for each component before starting the next one; small machines stall other
 
 ```bash
 kubectl create namespace gpu-sim-monitoring
-kubectl -n gpu-sim-monitoring create configmap prometheus --from-file=course/prometheus.yml --from-file=charts/gpu-lab-simulator/files/alerts.yaml
+kubectl -n gpu-sim-monitoring create configmap prometheus --from-file=examples/kind/prometheus.yml --from-file=charts/gpu-lab-simulator/files/alerts.yaml
 kubectl -n gpu-sim-monitoring create configmap grafana-provisioning --from-file=examples/monitoring/grafana
 kubectl -n gpu-sim-monitoring create configmap grafana-dashboards --from-file=charts/gpu-lab-simulator/files/dashboards
 kubectl -n gpu-sim-monitoring apply -f examples/monitoring/kube-state-metrics.yaml
@@ -64,10 +64,31 @@ Grafana at <http://localhost:3000/d/gpu-sim-fleet>, no login:
 kubectl -n gpu-sim-monitoring port-forward svc/grafana 3000
 ```
 
+## Simulated load
+
+Load acts only while a pod holds the GPU, as on real hardware:
+
+```bash
+gpu-sim -n gpu-lab-simulator load set --node gpu-lab-worker --all --profile training
+kubectl create namespace gpu-sim-e2e
+kubectl apply -f examples/workloads/gpu-test-pod.yaml
+gpu-sim -n gpu-lab-simulator status gpu-lab-worker
+```
+
+After about 10 seconds one GPU shows the pod, its utilization, memory, power, clock and a
+rising temperature. The values come from a simple model, not from a computation.
+
 ## Optional: 2 RTX 3060 on the second worker
 
 ```bash
-helm install gpu-sim-rtx charts/gpu-lab-simulator -n gpu-lab-simulator -f course/rtx-3060.yaml
+helm install gpu-sim-rtx charts/gpu-lab-simulator -n gpu-lab-simulator -f examples/kind/rtx-3060.yaml
+```
+
+To simulate 4 AMD MI300X there instead, remove the RTX 3060 first:
+
+```bash
+helm uninstall gpu-sim-rtx -n gpu-lab-simulator
+helm install gpu-sim-amd charts/gpu-lab-simulator -n gpu-lab-simulator -f examples/kind/mi300x.yaml
 ```
 
 Faults and all CLI commands: [cli.md](cli.md).
@@ -75,5 +96,5 @@ Faults and all CLI commands: [cli.md](cli.md).
 ## Remove
 
 ```bash
-kind delete cluster --name gpu-kurs
+kind delete cluster --name gpu-lab
 ```

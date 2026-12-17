@@ -15,6 +15,11 @@ Do not open public issues for security bugs.
   ClusterRole ([ADR 0007](docs/adr/0007-state-crd.md)). `state.mode=none`
   keeps the MVP posture: no token, no RBAC. No network listener, no
   hostNetwork, no Docker/containerd socket.
+- `load.enabled=true` (off by default) adds a **read-only** mount of the kubelet's
+  pod-resources directory. The plugin learns from it which pod holds which simulated GPU and
+  writes pod names into `GPUSimNode.status` ([ADR 0010](docs/adr/0010-load-simulation.md)).
+- `metrics.enabled=true` adds an unprivileged exporter that listens on port 9400 (DCGM) or
+  5000 (AMD) without authentication, like the originals. Restrict access with a NetworkPolicy.
 - The plugin never mounts `/dev/nvidia*` or any device node and never sets
   `NVIDIA_VISIBLE_DEVICES`.
 - Participant workloads stay unprivileged (PSA `restricted` in test namespaces).

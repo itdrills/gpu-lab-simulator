@@ -16,14 +16,23 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 simulator.itdrills.com/simulated: "true"
 {{- end -}}
 
+{{/* AMD presets start with "mi" (internal/inventory/presets.go). */}}
+{{- define "gls.metrics.component" -}}
+{{- if hasPrefix "mi" (.Values.inventory.devices.preset | default "") }}amd-exporter{{ else }}dcgm-exporter{{ end -}}
+{{- end -}}
+
+{{- define "gls.metrics.port" -}}
+{{- if eq (include "gls.metrics.component" .) "amd-exporter" }}5000{{ else }}9400{{ end -}}
+{{- end -}}
+
 {{- define "gls.metrics.fullname" -}}
-{{- printf "%s-dcgm-exporter" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- printf "%s-%s" .Release.Name (include "gls.metrics.component" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "gls.metrics.selectorLabels" -}}
 app.kubernetes.io/name: {{ .Chart.Name }}
 app.kubernetes.io/instance: {{ .Release.Name }}
-app.kubernetes.io/component: dcgm-exporter
+app.kubernetes.io/component: {{ include "gls.metrics.component" . }}
 {{- end -}}
 
 {{- define "gls.metrics.labels" -}}

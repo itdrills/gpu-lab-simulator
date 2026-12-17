@@ -3,7 +3,7 @@
 SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
-VERSION        ?= 0.3.0
+VERSION        ?= 0.4.0
 IMAGE          ?= gpu-lab-simulator/device-plugin
 PLATFORMS      ?= linux/amd64,linux/arm64
 CONTAINER_TOOL ?= docker
@@ -11,7 +11,7 @@ MODE           ?= native
 GOLANGCI_LINT  := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GOVULNCHECK    := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
-.PHONY: all ci build fmt fmt-check vet lint test test-race test-contract test-rules monitoring-up monitoring-down test-phase3 test-course helm-lint shellcheck test-scripts vuln \
+.PHONY: all ci build fmt fmt-check vet lint test test-race test-contract test-rules monitoring-up monitoring-down test-phase3 test-quickstart helm-lint shellcheck test-scripts vuln \
         image image-push sbom scan preflight deploy-test join-sim-node import-images test-e2e test-phase2 test-m09 test-gate cleanup-test
 
 all: ci
@@ -23,6 +23,7 @@ build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/gpu-sim ./cmd/gpu-sim
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/gpu-sim-smi ./cmd/gpu-sim-smi
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/gpu-sim-dcgm-bridge ./cmd/dcgm-bridge
+	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/gpu-sim-amd-exporter ./cmd/amd-exporter
 
 fmt:
 	gofmt -w cmd internal
@@ -94,8 +95,8 @@ test-phase3:
 	tests/e2e/phase3.sh
 
 # Runs the commands of docs/quickstart.md in a local kind cluster (needs docker, kind).
-test-course:
-	tests/e2e/course.sh
+test-quickstart:
+	tests/e2e/quickstart.sh
 
 # Temporary Prometheus and Grafana in an own namespace (existing monitoring untouched).
 monitoring-up:

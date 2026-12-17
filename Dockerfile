@@ -10,7 +10,7 @@ RUN go mod download && go mod verify
 COPY cmd/ cmd/
 COPY api/ api/
 COPY internal/ internal/
-RUN for c in device-plugin:gpu-sim-device-plugin gpu-sim:gpu-sim gpu-sim-smi:gpu-sim-smi dcgm-bridge:gpu-sim-dcgm-bridge; do \
+RUN for c in device-plugin:gpu-sim-device-plugin gpu-sim:gpu-sim gpu-sim-smi:gpu-sim-smi dcgm-bridge:gpu-sim-dcgm-bridge amd-exporter:gpu-sim-amd-exporter; do \
       CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
       go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
       -o /out/${c#*:} ./cmd/${c%%:*} || exit 1; \
@@ -28,8 +28,8 @@ LABEL org.opencontainers.image.title="gpu-lab-simulator-device-plugin" \
       org.opencontainers.image.licenses="Apache-2.0"
 # The CLI (gpu-sim) and the smi mock (gpu-sim-smi) ship in the same image so a
 # lab can run them with kubectl exec/run; neither needs root. The bridge
-# (gpu-sim-dcgm-bridge) feeds the optional DCGM metrics, also without root.
-COPY --from=build /out/gpu-sim-device-plugin /out/gpu-sim /out/gpu-sim-smi /out/gpu-sim-dcgm-bridge /
+# (gpu-sim-dcgm-bridge) and the AMD exporter serve the optional metrics, also without root.
+COPY --from=build /out/gpu-sim-device-plugin /out/gpu-sim /out/gpu-sim-smi /out/gpu-sim-dcgm-bridge /out/gpu-sim-amd-exporter /
 # Runs as root only because the kubelet device-plugin directory is root-owned;
 # the Helm chart drops all capabilities and uses a read-only root filesystem.
 USER 0:0

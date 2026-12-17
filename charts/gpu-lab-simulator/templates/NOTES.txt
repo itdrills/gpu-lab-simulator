@@ -14,8 +14,13 @@ Shared state (GPUSimNode, one per node) and simulated faults:
   gpu-sim -n {{ .Release.Namespace }} list
 Bind the Roles {{ .Release.Name }}-operator / {{ .Release.Name }}-viewer to grant access.
 {{- end }}
+{{- if .Values.load.enabled }}
+
+Simulated load, effective while a pod holds the GPU:
+  gpu-sim -n {{ .Release.Namespace }} load set --node <NODE> --all --profile training
+{{- end }}
 {{- if .Values.metrics.enabled }}
 
-Simulated DCGM metrics (they look like real GPUs, always add simulated="true" when scraping):
-  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "gls.metrics.fullname" . }} 9400
+Simulated GPU metrics (they look like real GPUs, always add simulated="true" when scraping):
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "gls.metrics.fullname" . }} {{ include "gls.metrics.port" . }}
 {{- end }}

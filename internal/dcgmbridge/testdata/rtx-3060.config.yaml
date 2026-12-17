@@ -10,6 +10,12 @@
   "device_defaults": {
     "architecture": "ampere",
     "brand": "nvidia",
+    "clocks": {
+      "graphics_current": 210,
+      "graphics_max": 2100,
+      "sm_current": 210,
+      "sm_max": 2100
+    },
     "ecc": {
       "default_mode": "enabled",
       "mode_current": "enabled",

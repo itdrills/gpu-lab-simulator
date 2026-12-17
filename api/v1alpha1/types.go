@@ -44,6 +44,19 @@ const (
 // FaultTypes lists all supported fault types.
 var FaultTypes = []FaultType{FaultUnhealthy, FaultOverTemperature, FaultMemoryPressure}
 
+// LoadProfile names a simulated workload.
+type LoadProfile string
+
+// Supported load profiles.
+const (
+	// LoadTraining is almost full utilization with short checkpoint pauses.
+	LoadTraining LoadProfile = "Training"
+	// LoadInference is utilization in waves.
+	LoadInference LoadProfile = "Inference"
+	// LoadLeak fills the memory within a few minutes.
+	LoadLeak LoadProfile = "Leak"
+)
+
 // Device health values.
 const (
 	HealthHealthy   = "Healthy"
@@ -64,27 +77,42 @@ type Fault struct {
 	Reason string    `json:"reason,omitempty"`
 }
 
+// Load assigns a simulated workload to one device. It takes effect only while
+// a pod holds the device.
+type Load struct {
+	Device  string      `json:"device"`
+	Profile LoadProfile `json:"profile"`
+}
+
 // GPUSimNodeSpec is the desired fault state of a simulation node.
 type GPUSimNodeSpec struct {
 	Faults []Fault `json:"faults,omitempty"`
 	// PluginOutage makes the device plugin deregister from the kubelet until cleared.
 	PluginOutage bool `json:"pluginOutage,omitempty"`
+	// Loads is used only when the plugin runs with the load simulation enabled.
+	Loads []Load `json:"loads,omitempty"`
 }
 
 // DeviceStatus is the observed state of one simulated device.
 type DeviceStatus struct {
-	ID                 string      `json:"id"`
-	UUID               string      `json:"uuid"`
-	Index              int         `json:"index"`
-	Model              string      `json:"model"`
-	MemoryMiB          int64       `json:"memoryMiB"`
-	MemoryUsedMiB      int64       `json:"memoryUsedMiB"`
-	TemperatureC       int         `json:"temperatureC"`
-	PowerDrawW         int         `json:"powerDrawW"`
-	PowerLimitW        int         `json:"powerLimitW"`
-	UtilizationPercent int         `json:"utilizationPercent"`
-	Health             string      `json:"health"`
-	Faults             []FaultType `json:"faults,omitempty"`
+	ID                 string `json:"id"`
+	UUID               string `json:"uuid"`
+	Index              int    `json:"index"`
+	Model              string `json:"model"`
+	MemoryMiB          int64  `json:"memoryMiB"`
+	MemoryUsedMiB      int64  `json:"memoryUsedMiB"`
+	TemperatureC       int    `json:"temperatureC"`
+	PowerDrawW         int    `json:"powerDrawW"`
+	PowerLimitW        int    `json:"powerLimitW"`
+	UtilizationPercent int    `json:"utilizationPercent"`
+	// MemoryUtilPercent is the activity of the memory interface, not its fill level.
+	MemoryUtilPercent int         `json:"memoryUtilPercent,omitempty"`
+	ClockMHz          int         `json:"clockMHz,omitempty"`
+	Health            string      `json:"health"`
+	Faults            []FaultType `json:"faults,omitempty"`
+	// Pod (namespace/name) and Load are set only by the load simulation.
+	Pod  string      `json:"pod,omitempty"`
+	Load LoadProfile `json:"load,omitempty"`
 }
 
 // GPUSimNodeStatus is the observed state, written only by the device plugin.

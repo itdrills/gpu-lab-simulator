@@ -13,6 +13,7 @@ import (
 
 	v1 "github.com/itdrills/gpu-lab-simulator/api/v1alpha1"
 	"github.com/itdrills/gpu-lab-simulator/internal/inventory"
+	"github.com/itdrills/gpu-lab-simulator/internal/load"
 	"github.com/itdrills/gpu-lab-simulator/internal/state"
 )
 
@@ -33,6 +34,12 @@ type Controller struct {
 	node  string
 	log   *slog.Logger
 	start func(context.Context) error
+
+	// Load simulation, see EnableLoad. sim is nil while it is off.
+	sim          *load.Simulator
+	assigned     func(context.Context) (map[string]string, error)
+	owners       map[string]string
+	loadInterval time.Duration
 
 	// Owner resolves the owner reference for the GPUSimNode (optional).
 	Owner func(context.Context) (*metav1.OwnerReference, error)
@@ -60,6 +67,13 @@ func (c *Controller) Run(ctx context.Context) error {
 	n := c.ensure(ctx, owner)
 	if n == nil {
 		return nil // ctx ended before the first successful read
+	}
+	var tick <-chan time.Time
+	if c.sim != nil {
+		c.refreshAssigned(ctx)
+		t := time.NewTicker(c.loadInterval)
+		defer t.Stop()
+		tick = t.C
 	}
 	c.apply(ctx, n)
 	last := n
@@ -89,6 +103,9 @@ func (c *Controller) Run(ctx context.Context) error {
 			c.apply(ctx, n)
 		case <-regChanged:
 			_, regChanged = c.sink.Registered()
+			c.apply(ctx, last)
+		case <-tick:
+			c.refreshAssigned(ctx)
 			c.apply(ctx, last)
 		case <-resync.C:
 			if n, err := c.store.Ensure(ctx, c.node, owner); err != nil {
@@ -138,6 +155,9 @@ func (c *Controller) ensure(ctx context.Context, owner *metav1.OwnerReference) *
 // apply pushes health to the plugin and writes status if it changed.
 func (c *Controller) apply(ctx context.Context, n *v1.GPUSimNode) {
 	r := state.Compute(c.cfg, c.node, n.Spec)
+	if c.sim != nil {
+		r.Conditions = append(r.Conditions, c.applyLoad(r.Devices, n.Spec, time.Now()))
+	}
 	c.sink.SetOutage(r.Outage)
 	c.sink.SetHealth(r.Healthy)
 
@@ -148,6 +168,9 @@ func (c *Controller) apply(ctx context.Context, n *v1.GPUSimNode) {
 		ResourceName:       c.cfg.ResourceName,
 		Devices:            r.Devices,
 		Conditions:         append([]metav1.Condition(nil), n.Status.Conditions...),
+	}
+	if c.sim == nil { // left over from a run with the load simulation
+		apimeta.RemoveStatusCondition(&st.Conditions, ConditionLoad)
 	}
 	switch {
 	case r.Outage:

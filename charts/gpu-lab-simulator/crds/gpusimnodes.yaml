@@ -58,6 +58,23 @@ spec:
                       reason:
                         type: string
                         maxLength: 256
+                loads:
+                  type: array
+                  maxItems: 64
+                  description: Simulated workload per device, effective while a pod holds it (needs load.enabled in the chart).
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [device]
+                  items:
+                    type: object
+                    required: [device, profile]
+                    properties:
+                      device:
+                        type: string
+                        maxLength: 63
+                        pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                      profile:
+                        type: string
+                        enum: [Training, Inference, Leak]
             status:
               type: object
               properties:
@@ -84,6 +101,10 @@ spec:
                       powerDrawW: {type: integer}
                       powerLimitW: {type: integer}
                       utilizationPercent: {type: integer}
+                      memoryUtilPercent: {type: integer}
+                      clockMHz: {type: integer}
+                      pod: {type: string}
+                      load: {type: string}
                       health:
                         type: string
                         enum: [Healthy, Unhealthy]

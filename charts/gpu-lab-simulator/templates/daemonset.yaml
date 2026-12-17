@@ -1,6 +1,9 @@
 {{- if empty .Values.nodeSelector -}}
 {{- fail "nodeSelector must not be empty: the plugin may only run on dedicated simulation workers" -}}
 {{- end -}}
+{{- if and .Values.load.enabled (ne .Values.state.mode "crd") }}
+{{- fail "load.enabled requires state.mode=crd: the load is part of the GPUSimNode status" }}
+{{- end }}
 {{- $ready := "/run/gpu-sim/ready" -}}
 apiVersion: apps/v1
 kind: DaemonSet
@@ -68,6 +71,10 @@ spec:
             - -ready-file={{ $ready }}
             - -log-level={{ .Values.logLevel }}
             - -state={{ .Values.state.mode }}
+            {{- if .Values.load.enabled }}
+            - -load-interval={{ .Values.load.intervalSeconds }}s
+            - -pod-resources-socket={{ .Values.kubelet.podResourcesPath }}/kubelet.sock
+            {{- end }}
           env:
             - name: NODE_NAME
               valueFrom:
@@ -98,13 +105,25 @@ spec:
           volumeMounts:
             - name: device-plugins
               mountPath: {{ .Values.kubelet.devicePluginPath }}
+            {{- if .Values.load.enabled }}
+            - name: pod-resources
+              mountPath: {{ .Values.kubelet.podResourcesPath }}
+              readOnly: true
+            {{- end }}
             - name: inventory
               mountPath: /etc/gpu-lab-simulator
               readOnly: true
             - name: run
               mountPath: /run/gpu-sim
       volumes:
-        # The only host mount: the kubelet device-plugin directory.
+        # Host mounts: the kubelet device-plugin directory and, only for the load
+        # simulation, the read-only pod-resources API (which pod holds which GPU).
+        {{- if .Values.load.enabled }}
+        - name: pod-resources
+          hostPath:
+            path: {{ .Values.kubelet.podResourcesPath }}
+            type: Directory
+        {{- end }}
         - name: device-plugins
           hostPath:
             path: {{ .Values.kubelet.devicePluginPath }}

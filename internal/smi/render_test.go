@@ -92,9 +92,9 @@ func TestRenderQueryNoHeaderNoUnits(t *testing.T) {
 
 func TestUnknownQueryField(t *testing.T) {
 	var b bytes.Buffer
-	err := RenderQuery(&b, devices(), []string{"index", "clocks.sm"}, CSVOptions{})
+	err := RenderQuery(&b, devices(), []string{"index", "fan.speed"}, CSVOptions{})
 	var fe FieldError
-	if !errors.As(err, &fe) || err.Error() != `Field "clocks.sm" is not a valid field to query.` {
+	if !errors.As(err, &fe) || err.Error() != `Field "fan.speed" is not a valid field to query.` {
 		t.Fatalf("err = %v", err)
 	}
 	if b.Len() != 0 {

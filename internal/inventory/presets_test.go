@@ -68,14 +68,21 @@ func TestExplicitOverridesPreset(t *testing.T) {
 
 func TestPresetTable(t *testing.T) {
 	want := map[string]Preset{
-		"h100-80gb": {"NVIDIA H100 80GB HBM3", 81920, 33, 70, 700, "hopper"},
-		"a100-80gb": {"NVIDIA A100-SXM4-80GB", 81920, 32, 60, 400, "ampere"},
-		"a100-40gb": {"NVIDIA A100-SXM4-40GB", 40960, 32, 55, 400, "ampere"},
-		"l40s":      {"NVIDIA L40S", 46068, 30, 35, 350, "ada_lovelace"},
-		"rtx-3090":  {"NVIDIA GeForce RTX 3090", 24576, 35, 30, 350, "ampere"},
-		"rtx-3060":  {"NVIDIA GeForce RTX 3060", 12288, 34, 15, 170, "ampere"},
+		"h100-80gb": {"NVIDIA H100 80GB HBM3", 81920, 33, 70, 700, 345, 1980, "hopper", ""},
+		"a100-80gb": {"NVIDIA A100-SXM4-80GB", 81920, 32, 60, 400, 210, 1410, "ampere", ""},
+		"a100-40gb": {"NVIDIA A100-SXM4-40GB", 40960, 32, 55, 400, 210, 1410, "ampere", ""},
+		"l40s":      {"NVIDIA L40S", 46068, 30, 35, 350, 210, 2520, "ada_lovelace", ""},
+		"rtx-3090":  {"NVIDIA GeForce RTX 3090", 24576, 35, 30, 350, 210, 2100, "ampere", ""},
+		"rtx-3060":  {"NVIDIA GeForce RTX 3060", 12288, 34, 15, 170, 210, 2100, "ampere", ""},
+		"mi300x":    {"AMD Instinct MI300X", 196608, 38, 120, 750, 132, 2100, "", VendorAMD},
+	}
+	if len(want) != len(presets) {
+		t.Errorf("%d presets, %d tested", len(presets), len(want))
 	}
 	for name, w := range want {
+		if strings.HasPrefix(name, "mi") != (w.Vendor == VendorAMD) {
+			t.Errorf("preset %s: the chart selects the AMD exporter by the prefix mi", name)
+		}
 		got, ok := LookupPreset(name)
 		if !ok || got != w {
 			t.Errorf("preset %s = %+v (ok=%v), want %+v", name, got, ok, w)
@@ -91,7 +98,7 @@ func TestTelemetryDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.Telemetry(); got != (Preset{Model: "NVIDIA H100", MemoryMiB: 81920, IdleTempC: 33, IdlePowerW: 50, PowerLimitW: 300}) {
+	if got := c.Telemetry(); got != (Preset{Model: "NVIDIA H100", MemoryMiB: 81920, IdleTempC: 33, IdlePowerW: 50, PowerLimitW: 300, IdleClockMHz: 210, MaxClockMHz: 1500, Vendor: VendorNVIDIA}) {
 		t.Fatalf("defaults without preset: %+v", got)
 	}
 	c2, _ := parse(t, "resourceName: simulator.itdrills.com/gpu\ndevices: {count: 1, preset: l40s, idPrefix: sim}\n")

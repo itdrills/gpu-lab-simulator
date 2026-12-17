@@ -20,6 +20,8 @@ const (
 	DefaultResourceName = "simulator.itdrills.com/gpu"
 	// NvidiaResourceName is only accepted when compatibilityMode is true.
 	NvidiaResourceName = "nvidia.com/gpu"
+	// AMDResourceName is only accepted when compatibilityMode is true.
+	AMDResourceName = "amd.com/gpu"
 
 	// MaxDevices bounds the simulated device count per node.
 	MaxDevices = 64
@@ -41,8 +43,8 @@ var (
 type Config struct {
 	// ResourceName is the extended resource advertised to the kubelet.
 	ResourceName string `json:"resourceName"`
-	// CompatibilityMode must be true to advertise nvidia.com/gpu. It exists so
-	// that the NVIDIA resource name is never used by accident.
+	// CompatibilityMode must be true to advertise nvidia.com/gpu or
+	// amd.com/gpu. It exists so that a vendor name is never used by accident.
 	CompatibilityMode bool    `json:"compatibilityMode,omitempty"`
 	Devices           Devices `json:"devices"`
 }
@@ -144,13 +146,14 @@ func validateResourceName(name string, compat bool) []error {
 		domain == "k8s.io" || strings.HasSuffix(domain, ".k8s.io") {
 		errs = append(errs, fmt.Errorf("resourceName domain %q is reserved by Kubernetes", domain))
 	}
+	vendorName := name == NvidiaResourceName || name == AMDResourceName
 	switch {
-	case name == NvidiaResourceName && !compat:
-		errs = append(errs, fmt.Errorf("resourceName %q requires compatibilityMode: true", NvidiaResourceName))
-	case name != NvidiaResourceName && compat:
-		errs = append(errs, fmt.Errorf("compatibilityMode: true is only valid with resourceName %q", NvidiaResourceName))
-	case domain == "nvidia.com" && name != NvidiaResourceName:
-		errs = append(errs, fmt.Errorf("resourceName %q uses the nvidia.com domain; only %q is supported", name, NvidiaResourceName))
+	case vendorName && !compat:
+		errs = append(errs, fmt.Errorf("resourceName %q requires compatibilityMode: true", name))
+	case !vendorName && compat:
+		errs = append(errs, fmt.Errorf("compatibilityMode: true is only valid with resourceName %q or %q", NvidiaResourceName, AMDResourceName))
+	case !vendorName && (domain == "nvidia.com" || domain == "amd.com"):
+		errs = append(errs, fmt.Errorf("resourceName %q uses the %s domain; only \"%s/gpu\" is supported", name, domain, domain))
 	}
 	return errs
 }

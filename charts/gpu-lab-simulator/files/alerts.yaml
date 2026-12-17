@@ -37,12 +37,93 @@ groups:
       - alert: SimGPUMetricsMissing
         # A deleted pod also disappears from service discovery; then up has no
         # series at all and SimGPUExporterDown cannot fire.
-        expr: absent(DCGM_FI_DEV_GPU_TEMP_CELSIUS{simulated="true"})
+        expr: |
+          absent(DCGM_FI_DEV_GPU_TEMP_CELSIUS{simulated="true"})
+            and absent(gpu_junction_temperature{simulated="true"})
         for: 30s
         labels: {severity: warning, simulated: "true"}
         annotations:
           summary: "SIMULATED: no GPU metrics at all"
+      # AMD presets: names of AMD's Device Metrics Exporter.
+      - alert: SimAMDGPUUnhealthy
+        expr: gpu_health{simulated="true"} == 0
+        labels: {severity: critical, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: AMD GPU {{ $labels.gpu_id }} on {{ $labels.hostname }} is unhealthy"
+          description: "Compare with 'gpu-sim status {{ $labels.hostname }}'. The scheduler no longer assigns this GPU; running pods keep it."
+      - alert: SimAMDGPUHighTemperature
+        expr: gpu_junction_temperature{simulated="true"} > 85
+        for: 30s
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: AMD GPU {{ $labels.gpu_id }} on {{ $labels.hostname }} is at {{ $value }} °C"
+      - alert: SimAMDGPUMemoryPressure
+        expr: gpu_used_vram{simulated="true"} / gpu_total_vram{simulated="true"} > 0.9
+        for: 30s
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: AMD GPU {{ $labels.gpu_id }} on {{ $labels.hostname }} uses {{ $value | humanizePercentage }} of its memory"
+          description: "The GPU stays schedulable: memory pressure is not a health problem."
       # The rules below need kube-state-metrics.
+      - alert: SimGPUNodeMetricsMissing
+        # One node is silent while others still report, so absent() stays quiet.
+        expr: |
+          (kube_node_status_capacity{resource="simulator_itdrills_com_gpu"} > 0)
+            unless on (node)
+              label_replace(
+                {__name__=~"DCGM_FI_DEV_GPU_TEMP_CELSIUS|gpu_junction_temperature", simulated="true"},
+                "node", "$1", "hostname", "(.+)")
+        for: 1m
+        labels: {severity: warning, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: node {{ $labels.node }} has {{ $value }} GPUs but reports no GPU metrics"
+      - alert: SimGPUPodUnschedulable
+        # SimGPUShortage compares cluster-wide sums. A pod can also wait because
+        # no single node, or no node with the wanted model, has enough free GPUs.
+        expr: |
+          max by (namespace, pod) (kube_pod_status_unschedulable) == 1
+            and on (namespace, pod)
+              kube_pod_container_resource_requests{resource="simulator_itdrills_com_gpu"} > 0
+        for: 30s
+        labels: {severity: info, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: pod {{ $labels.namespace }}/{{ $labels.pod }} wants GPUs but fits on no node"
+          description: "Check the number of GPUs per node and the node selector of the pod."
+      - alert: SimGPUModelExhausted
+        # All GPUs of one model are assigned and a GPU pod is waiting.
+        expr: |
+          sum by (model) (
+            (
+              kube_node_status_allocatable{resource="simulator_itdrills_com_gpu"}
+                - on (node) (
+                  sum by (node) (
+                    kube_pod_container_resource_requests{resource="simulator_itdrills_com_gpu", node!=""}
+                      * on (namespace, pod) group_left ()
+                        max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"})
+                  )
+                  or on (node) kube_node_status_allocatable{resource="simulator_itdrills_com_gpu"} * 0
+                )
+            )
+            * on (node) group_left (model) max by (node, model) (
+                label_replace(label_replace(
+                  DCGM_FI_DEV_GPU_TEMP_CELSIUS{simulated="true"} * 0 + 1,
+                  "node", "$1", "hostname", "(.+)"), "model", "$1", "modelName", "(.+)")
+                or
+                label_replace(label_replace(
+                  gpu_junction_temperature{simulated="true"} * 0 + 1,
+                  "node", "$1", "hostname", "(.+)"), "model", "$1", "card_series", "(.+)")
+              )
+          ) <= 0
+            and on ()
+              count(
+                max by (namespace, pod) (kube_pod_status_unschedulable) == 1
+                  and on (namespace, pod)
+                    kube_pod_container_resource_requests{resource="simulator_itdrills_com_gpu"} > 0
+              ) > 0
+        for: 30s
+        labels: {severity: info, simulated: "true"}
+        annotations:
+          summary: "SIMULATED: no free {{ $labels.model }} left while a GPU pod is waiting"
       - alert: SimGPUNotAllocatable
         # The scheduler's view. Also fires when the device plugin is down while
         # DCGM still reports healthy GPUs.

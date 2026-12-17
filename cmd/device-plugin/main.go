@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/itdrills/gpu-lab-simulator/internal/controller"
 	"github.com/itdrills/gpu-lab-simulator/internal/deviceplugin"
 	"github.com/itdrills/gpu-lab-simulator/internal/inventory"
+	"github.com/itdrills/gpu-lab-simulator/internal/podresources"
 	"github.com/itdrills/gpu-lab-simulator/internal/state"
 )
 
@@ -75,7 +77,13 @@ func runPlugin(args []string, stderr io.Writer) int {
 	nodeName := fs.String("node-name", os.Getenv("NODE_NAME"), "node this plugin runs on (default $NODE_NAME)")
 	namespace := fs.String("namespace", os.Getenv("POD_NAMESPACE"), "namespace of the GPUSimNode objects (default $POD_NAMESPACE)")
 	podName := fs.String("pod-name", os.Getenv("POD_NAME"), "own pod name, used to own the GPUSimNode (default $POD_NAME)")
+	loadInterval := fs.Duration("load-interval", 0, "refresh interval of the load simulation (0 = off, needs -state=crd)")
+	podResources := fs.String("pod-resources-socket", podresources.DefaultSocket, "kubelet pod-resources socket, used by the load simulation")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *loadInterval != 0 && (*loadInterval < time.Second || *stateMode != "crd") {
+		_, _ = fmt.Fprintln(stderr, "-load-interval must be at least 1s and needs -state=crd")
 		return 2
 	}
 	if *stateMode != "crd" && *stateMode != "none" {
@@ -128,6 +136,15 @@ func runPlugin(args []string, stderr io.Writer) int {
 		if err != nil {
 			logger.Error("cannot set up shared state", "error", err.Error())
 			return 1
+		}
+		if *loadInterval > 0 {
+			pr, err := podresources.New(*podResources, cfg.ResourceName)
+			if err != nil {
+				logger.Error("cannot set up load simulation", "error", err.Error())
+				return 1
+			}
+			defer func() { _ = pr.Close() }()
+			ctl.EnableLoad(pr.Assigned, *loadInterval)
 		}
 		runFn = ctl.Run
 	}

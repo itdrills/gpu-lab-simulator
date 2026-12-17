@@ -61,8 +61,8 @@ func TestQueryDefaultsToCSV(t *testing.T) {
 
 func TestUnknownQueryFieldExit2(t *testing.T) {
 	fakeDevices(t, nil)
-	code, out, errOut := runSMI("--query-gpu=index,clocks.sm", "--format=csv")
-	if code != 2 || out != "" || !strings.Contains(errOut, `Field "clocks.sm" is not a valid field to query.`) {
+	code, out, errOut := runSMI("--query-gpu=index,fan.speed", "--format=csv")
+	if code != 2 || out != "" || !strings.Contains(errOut, `Field "fan.speed" is not a valid field to query.`) {
 		t.Fatalf("exit %d out=%q err=%q", code, out, errOut)
 	}
 }

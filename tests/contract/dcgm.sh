@@ -65,6 +65,11 @@ check_preset() { # PRESET IDLE_TEMP TOTAL_MIB
   for uuid in $(jq -r '.devices[].uuid' "$data/$preset.config.yaml"); do
     if [[ "$(metrics)" == *"UUID=\"$uuid\""* ]]; then pass "$preset UUID $uuid"; else bad "$preset UUID $uuid missing"; fi
   done
+  put "$data/$preset.load.yaml" overrides.yaml
+  expect "$preset" load DCGM_FI_DEV_GPU_UTIL_RATIO 0 "== 0.97"
+  expect "$preset" load DCGM_FI_DEV_MEMORY_UTIL_RATIO 0 "== 0.58"
+  expect "$preset" load DCGM_FI_DEV_SM_CLOCK_HERTZ 0 "== 1900000000"
+  expect "$preset" load DCGM_FI_DEV_GPU_UTIL_RATIO 1 "== 0"
   local round
   for round in 1 2; do
     put "$data/$preset.faults.yaml" overrides.yaml
